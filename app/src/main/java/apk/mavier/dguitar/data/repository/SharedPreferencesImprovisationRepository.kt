@@ -127,6 +127,26 @@ class SharedPreferencesImprovisationRepository(context: Context) :
         prefs.edit().putBoolean(PreferenceKeys.IMPROV_METRONOME, enabled).apply()
     }
 
+    override fun loadDrumPattern(): String? =
+        prefs.getString(PreferenceKeys.IMPROV_DRUM_PATTERN, null)
+
+    override fun saveDrumPattern(id: String?) {
+        val editor = prefs.edit()
+        if (id == null) {
+            editor.remove(PreferenceKeys.IMPROV_DRUM_PATTERN)
+        } else {
+            editor.putString(PreferenceKeys.IMPROV_DRUM_PATTERN, id)
+        }
+        editor.apply()
+    }
+
+    override fun loadDrumsEnabled(): Boolean =
+        prefs.getBoolean(PreferenceKeys.IMPROV_DRUMS_ENABLED, false)
+
+    override fun saveDrumsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(PreferenceKeys.IMPROV_DRUMS_ENABLED, enabled).apply()
+    }
+
     private fun loadLegacySections(instrument: ImprovInstrument): List<ImprovSection> {
         val raw = prefs.getString(legacySectionsKey(instrument), null)
             ?: return defaultSections()

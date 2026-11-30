@@ -60,15 +60,12 @@
         </LinearLayout>
 
         <TextView
-            android:id="@+id/tunerButton"
+            android:id="@+id/degreesButton"
             style="@style/ChipButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            android:drawableStart="@drawable/ic_tuner"
-            android:drawablePadding="6dp"
-            android:drawableTint="@color/text_primary"
-            android:text="@string/tuner" />
+            android:text="@string/degrees" />
 
         <TextView
             android:id="@+id/colorsButton"
@@ -145,14 +142,6 @@
                 android:text="@string/guided_progressions" />
 
             <TextView
-                android:id="@+id/degreesButton"
-                style="@style/ChipButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="@string/degrees" />
-
-            <TextView
                 android:id="@+id/strumButton"
                 style="@style/ChipButton"
                 android:layout_width="wrap_content"
@@ -170,6 +159,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:text="@string/chord_guide" />
+
+            <TextView
+                android:id="@+id/stringsButton"
+                style="@style/ChipButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:text="@string/chord_strings" />
 
             <ImageView
                 android:id="@+id/settingsButton"

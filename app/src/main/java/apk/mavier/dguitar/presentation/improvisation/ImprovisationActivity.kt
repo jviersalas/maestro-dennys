@@ -12,8 +12,8 @@ import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.Gravity
-import android.view.Menu
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.EditText
@@ -34,10 +34,14 @@ import apk.mavier.dguitar.core.audio.GuitarSynth
 import apk.mavier.dguitar.databinding.ActivityImprovisationBinding
 import apk.mavier.dguitar.databinding.DialogImprovChordBinding
 import apk.mavier.dguitar.databinding.DialogImprovLibraryBinding
+import apk.mavier.dguitar.databinding.DialogImprovOptionsBinding
 import apk.mavier.dguitar.databinding.DialogImprovisationProgressionBinding
 import apk.mavier.dguitar.databinding.ItemImprovProgressionBinding
+import apk.mavier.dguitar.domain.model.ChordRecommendation
 import apk.mavier.dguitar.domain.model.Chords
 import apk.mavier.dguitar.domain.model.ChordTheory
+import apk.mavier.dguitar.domain.model.DrumPattern
+import apk.mavier.dguitar.domain.model.DrumPatterns
 import apk.mavier.dguitar.domain.model.FretboardConfig
 import apk.mavier.dguitar.domain.model.GuidedProgression
 import apk.mavier.dguitar.domain.model.ImprovBar
@@ -49,10 +53,12 @@ import apk.mavier.dguitar.domain.model.ImprovStep
 import apk.mavier.dguitar.domain.model.ImprovTimeline
 import apk.mavier.dguitar.domain.model.Improvisation
 import apk.mavier.dguitar.domain.model.Pitch
+import apk.mavier.dguitar.domain.model.RecommendationKind
+import apk.mavier.dguitar.domain.model.ScaleChordRecommendations
 import apk.mavier.dguitar.domain.model.ScaleMode
 import apk.mavier.dguitar.domain.model.Scales
 import apk.mavier.dguitar.domain.model.SequencePositions
-import apk.mavier.dguitar.domain.model.SoundKind
+import apk.mavier.dguitar.domain.model.SongChord
 import apk.mavier.dguitar.domain.model.SoundProfile
 import apk.mavier.dguitar.domain.model.Tuning
 import apk.mavier.dguitar.domain.model.Tunings
@@ -62,10 +68,11 @@ import apk.mavier.dguitar.domain.repository.SettingsRepository
 import apk.mavier.dguitar.domain.repository.SoundFontRepository
 import apk.mavier.dguitar.domain.usecase.BuildGuidedProgressionUseCase
 import apk.mavier.dguitar.domain.usecase.GetImprovisationStepsUseCase
+import apk.mavier.dguitar.presentation.common.AudioSession
+import apk.mavier.dguitar.presentation.common.ChordPickerPanel
+import apk.mavier.dguitar.presentation.common.ChordStringSelectionDialog
 import apk.mavier.dguitar.presentation.common.GuidedProgressionsDialogController
 import apk.mavier.dguitar.presentation.common.HandlerScheduler
-import apk.mavier.dguitar.presentation.common.SoundFontCatalog
-import apk.mavier.dguitar.presentation.common.SoundFontFamily
 import apk.mavier.dguitar.presentation.common.instrumentLabel
 import apk.mavier.dguitar.presentation.learning.LearningMenuActivity
 import apk.mavier.dguitar.presentation.theme.ChordColorProvider
@@ -76,7 +83,7 @@ import java.util.UUID
 class ImprovisationActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityImprovisationBinding
-    private var synth: GuitarSynth? = null
+    private lateinit var audioSession: AudioSession
     private lateinit var tuning: Tuning
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var improvisationRepository: ImprovisationRepository
@@ -101,13 +108,11 @@ class ImprovisationActivity : AppCompatActivity() {
     private var showChord = true
     private var showColors = true
     private var metronomeEnabled = true
+    private var drumPattern: DrumPattern? = null
+    private var drumsEnabled = false
     private var scaleRootPc = 0
     private var scaleRootAuto = true
     private var scale: ScaleMode = Scales.PENTATONIC_MINOR
-    private var soundProfile = SoundProfile.bundledGuitar
-    private var loadedSoundProfile: SoundProfile? = null
-    private var loadingSoundProfile: SoundProfile? = null
-    private var failedSoundProfile: SoundProfile? = null
     private var timelineCache: ImprovTimeline? = null
     private lateinit var playbackController: ImprovPlaybackController
 
@@ -121,8 +126,24 @@ class ImprovisationActivity : AppCompatActivity() {
     private var progressionDialogBinding: DialogImprovisationProgressionBinding? = null
     private var libraryDialog: AlertDialog? = null
     private var libraryDialogBinding: DialogImprovLibraryBinding? = null
+    private var optionsDialog: AlertDialog? = null
+    private var optionsDialogBinding: DialogImprovOptionsBinding? = null
+    private lateinit var stringSelectionDialog: ChordStringSelectionDialog
+    private var selectedStrings: Set<Int>? = null
     private lateinit var guidedController: GuidedProgressionsDialogController
     private var pendingGuidedAutoPlay = false
+    private var loopPlayback = false
+
+    private val commonScales = listOf(
+        Scales.PENTATONIC_MINOR,
+        Scales.PENTATONIC_MAJOR,
+        Scales.BLUES_MINOR,
+        Scales.MAJOR,
+        Scales.NATURAL_MINOR,
+        Scales.HARMONIC_MINOR,
+        Scales.DORIAN,
+        Scales.MIXOLYDIAN
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -143,7 +164,6 @@ class ImprovisationActivity : AppCompatActivity() {
         isGuitar = tuning.strings.size >= 6
         instrument = if (isGuitar) ImprovInstrument.GUITAR else ImprovInstrument.BASS
         useFlats = config.useFlats
-        soundProfile = settingsRepository.loadSoundProfile()
 
         viewModel = ViewModelProvider(
             this,
@@ -156,6 +176,8 @@ class ImprovisationActivity : AppCompatActivity() {
         showChord = saved.showChord
         showColors = saved.showColors
         metronomeEnabled = saved.metronome
+        drumPattern = DrumPatterns.find(saved.drumPatternId)
+        drumsEnabled = saved.drumsEnabled && drumPattern != null
         scale = Scales.all.getOrElse(saved.scaleIndex) {
             Scales.PENTATONIC_MINOR
         }
@@ -185,11 +207,31 @@ class ImprovisationActivity : AppCompatActivity() {
 
         binding.barProgress.max = PROGRESS_MAX
 
-        val guitarSynth = GuitarSynth().apply { bassMode = !isGuitar }
-        synth = guitarSynth
-        refreshSoundProfile()
+        audioSession = AudioSession(
+            output = GuitarSynth(),
+            settings = settingsRepository,
+            soundFonts = soundFontRepository,
+            guitar = { isGuitar },
+            isActive = { !isFinishing && !isDestroyed },
+            onLoadFailed = {
+                Toast.makeText(
+                    this,
+                    R.string.sound_load_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        ).apply {
+            bassMode = !isGuitar
+        }
+        audioSession.refresh()
+        loadDrumKit()
+        stringSelectionDialog = ChordStringSelectionDialog(
+            activity = this,
+            tuningProvider = { tuning },
+            useFlatsProvider = { useFlats }
+        )
         binding.improvFretboard.onNotePlayed = { stringIndex, midi ->
-            guitarSynth.pluck(stringIndex, midi)
+            audioSession.pluck(stringIndex, midi)
         }
         toneGenerator = runCatching {
             ToneGenerator(AudioManager.STREAM_MUSIC, METRONOME_VOLUME)
@@ -211,8 +253,15 @@ class ImprovisationActivity : AppCompatActivity() {
             }
 
             override fun onFinished() {
-                playing = false
-                returnToStart()
+                if (loopPlayback) {
+                    activeBar = if (bars().isEmpty()) -1 else 0
+                    playing = true
+                    renderAll()
+                    startPlayback()
+                } else {
+                    playing = false
+                    returnToStart()
+                }
             }
         }
 
@@ -220,34 +269,30 @@ class ImprovisationActivity : AppCompatActivity() {
         binding.backButton.contentDescription = getString(R.string.back_to_menu)
         binding.playButton.setOnClickListener { togglePlayback() }
         binding.tempoButton.setOnClickListener { showTempoDialog() }
-        binding.libraryButton.setOnClickListener { showLibraryDialog() }
-        binding.progressionButton.setOnClickListener { showProgressionDialog() }
-        binding.guidedButton.contentDescription =
-            getString(R.string.guided_progressions_description)
-        binding.guidedButton.setOnClickListener { guidedController.show() }
         binding.degreesButton.setOnClickListener {
             showDegrees = !showDegrees
             viewModel.setShowDegrees(showDegrees)
             renderFretboard()
             renderHeader()
         }
-        binding.scaleRootButton.setOnClickListener { showScaleRootMenu(it) }
-        binding.scaleButton.setOnClickListener { showScaleDialog() }
-        binding.showScaleButton.setOnClickListener { toggleScaleLayer() }
-        binding.showChordButton.setOnClickListener { toggleChordLayer() }
         binding.colorsButton.setOnClickListener { toggleColors() }
         binding.metronomeButton.setOnClickListener { toggleMetronome() }
-        binding.optionsButton.setOnClickListener { toggleOptions() }
+        binding.drumsButton.setOnClickListener { toggleDrums() }
+        binding.drumsButton.setOnLongClickListener {
+            showOptionsDialog()
+            true
+        }
+        binding.optionsButton.setOnClickListener { showOptionsDialog() }
         binding.optionsButton.isSelected = false
-        binding.optionsButton.contentDescription = "Mostrar opciones"
+        binding.optionsButton.contentDescription = "Opciones de improvisación"
 
         guidedController = GuidedProgressionsDialogController(
             activity = this,
             useCase = guidedProgressionUseCase,
             keyProvider = { scaleRootPc },
             useFlatsProvider = { useFlats },
-            onPractice = { guided, keyRootPc ->
-                applyGuidedProgression(guided, keyRootPc, autoPlay = true)
+            onPractice = { guided, keyRootPc, loop ->
+                applyGuidedProgression(guided, keyRootPc, autoPlay = true, loop = loop)
             }
         )
 
@@ -258,7 +303,8 @@ class ImprovisationActivity : AppCompatActivity() {
             applyGuidedProgression(
                 guided,
                 guidedKey,
-                autoPlay = intent.getBooleanExtra(EXTRA_GUIDED_PLAY, true)
+                autoPlay = intent.getBooleanExtra(EXTRA_GUIDED_PLAY, true),
+                loop = intent.getBooleanExtra(EXTRA_GUIDED_LOOP, false)
             )
         } else {
             renderAll()
@@ -289,20 +335,7 @@ class ImprovisationActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        val family = if (isGuitar) SoundFontFamily.GUITAR else SoundFontFamily.BASS
-        val current = SoundFontCatalog.resolve(
-            settingsRepository.loadSoundProfile(),
-            family
-        )
-        if (current != soundProfile) {
-            soundProfile = current
-            loadedSoundProfile = null
-            loadingSoundProfile = null
-            failedSoundProfile = null
-            synth?.setSoundFont(null)
-        }
-        synth?.start()
-        refreshSoundProfile()
+        audioSession.start()
         if (pendingGuidedAutoPlay) {
             pendingGuidedAutoPlay = false
             binding.root.post { if (!isFinishing) startPlayback() }
@@ -312,7 +345,7 @@ class ImprovisationActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         stopPlayback()
-        synth?.stop()
+        audioSession.stop()
     }
 
     override fun onDestroy() {
@@ -324,6 +357,9 @@ class ImprovisationActivity : AppCompatActivity() {
         libraryDialog?.dismiss()
         libraryDialog = null
         libraryDialogBinding = null
+        optionsDialog?.dismiss()
+        optionsDialog = null
+        optionsDialogBinding = null
         stopMetronome()
         toneGenerator?.release()
         toneGenerator = null
@@ -336,6 +372,7 @@ class ImprovisationActivity : AppCompatActivity() {
         renderFretboard()
         renderHeader()
         renderGuitarControls()
+        renderOptionsDialog()
     }
 
     private fun renderHeader() {
@@ -360,21 +397,16 @@ class ImprovisationActivity : AppCompatActivity() {
         binding.tempoButton.text = getString(R.string.tempo_value, bpm)
         binding.tempoButton.contentDescription =
             getString(R.string.tempo_description_value, bpm)
-        binding.progressionButton.contentDescription =
-            "Editar ${currentProgression()?.name ?: "progresión"}, ${sections.size} secciones"
-        binding.libraryButton.contentDescription =
-            "Ver improvisaciones guardadas, ${progressions.size}"
         binding.metronomeButton.isSelected = metronomeEnabled
         binding.metronomeButton.contentDescription =
             if (metronomeEnabled) "Desactivar metrónomo" else "Activar metrónomo"
+        binding.drumsButton.isSelected = drumsEnabled
+        binding.drumsButton.contentDescription =
+            if (drumsEnabled) getString(R.string.drums_disable)
+            else getString(R.string.drums_enable)
         binding.playButton.isSelected = playing
         binding.playButton.contentDescription =
             if (playing) "Detener reproducción" else "Reproducir progresión"
-        binding.barIndicator.text = when {
-            bars.isEmpty() -> getString(R.string.no_bars)
-            bar != null -> getString(R.string.bar_indicator, bar.globalBar, bars.size)
-            else -> getString(R.string.no_active_bar)
-        }
         binding.barProgress.progress =
             if (playing && bar != null && ::playbackController.isInitialized) {
                 playbackController.progress
@@ -384,23 +416,6 @@ class ImprovisationActivity : AppCompatActivity() {
     }
 
     private fun renderGuitarControls() {
-        binding.scaleRootButton.visibility = View.VISIBLE
-        binding.scaleButton.visibility = View.VISIBLE
-        binding.showScaleButton.visibility = View.VISIBLE
-        binding.showChordButton.visibility = View.VISIBLE
-        binding.colorsButton.visibility = View.VISIBLE
-        binding.scaleRootButton.text =
-            getString(R.string.tonic_value, Pitch.name(scaleRootPc, useFlats))
-        binding.scaleRootButton.contentDescription =
-            "Tónica de la escala ${Pitch.name(scaleRootPc, useFlats)}"
-        binding.scaleButton.text = scale.name
-        binding.scaleButton.contentDescription = "Escala ${scale.name}"
-        binding.showScaleButton.isSelected = showScale
-        binding.showScaleButton.contentDescription =
-            if (showScale) "Ocultar notas de la escala" else "Mostrar notas de la escala"
-        binding.showChordButton.isSelected = showChord
-        binding.showChordButton.contentDescription =
-            if (showChord) "Ocultar notas del acorde" else "Mostrar notas del acorde"
         binding.colorsButton.isSelected = showColors
         binding.colorsButton.contentDescription =
             if (showColors) "Quitar colores de la escala" else "Mostrar colores de la escala"
@@ -427,8 +442,118 @@ class ImprovisationActivity : AppCompatActivity() {
 
     private fun refreshProgressionDialog() {
         val dialogBinding = progressionDialogBinding ?: return
+        renderSuggestedChords(dialogBinding)
         renderSectionChips(dialogBinding.dialogSectionList)
         renderChordChips(dialogBinding.dialogChordList)
+    }
+
+    private fun renderSuggestedChords(dialogBinding: DialogImprovisationProgressionBinding) {
+        val section = sections.getOrNull(selectedSection)
+        dialogBinding.suggestionsSubtitle.text = getString(
+            R.string.improv_suggestions_subtitle,
+            scale.name,
+            Pitch.name(scaleRootPc, useFlats)
+        )
+        populateSuggestionChips(
+            dialogBinding.dialogSuggestedChords,
+            section?.name.orEmpty()
+        )
+    }
+
+    private fun populateSuggestionChips(container: LinearLayout, sectionName: String) {
+        container.removeAllViews()
+        val suggestions = ScaleChordRecommendations.recommendations(scale, scaleRootPc)
+        if (suggestions.isEmpty()) {
+            val hint = TextView(this).apply {
+                text = getString(R.string.improv_suggestions_empty)
+                setTextColor(getColor(R.color.text_muted))
+                textSize = 12f
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), 0, dp(12), 0)
+                minHeight = dp(48)
+            }
+            container.addView(hint)
+            return
+        }
+
+        suggestions.forEach { suggestion ->
+            container.addView(createSuggestionChip(suggestion, sectionName))
+        }
+    }
+
+    private fun createSuggestionChip(
+        suggestion: ChordRecommendation,
+        sectionName: String
+    ): TextView {
+        val chord = ImprovChord(suggestion.rootPc, suggestion.quality)
+        val label = chord.label(useFlats)
+        val builder = SpannableStringBuilder()
+        val addStart = builder.length
+        builder.append("＋ ")
+        builder.setSpan(
+            ForegroundColorSpan(getColor(R.color.accent)),
+            addStart,
+            builder.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+
+        val chordStart = builder.length
+        builder.append(label)
+        builder.setSpan(
+            ForegroundColorSpan(ChordColorProvider.labelColor(suggestion.rootPc)),
+            chordStart,
+            builder.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+
+        builder.append(" · ")
+        val degreeStart = builder.length
+        builder.append(suggestion.degreeLabel)
+        builder.setSpan(
+            ForegroundColorSpan(getColor(R.color.text_secondary)),
+            degreeStart,
+            builder.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        builder.setSpan(
+            RelativeSizeSpan(0.82f),
+            degreeStart,
+            builder.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+
+        return createChip(builder, false).apply {
+            contentDescription = getString(
+                R.string.improv_suggestion_add_description,
+                label,
+                suggestion.degreeLabel,
+                sectionName
+            ) + ". " + recommendationReason(suggestion)
+            setOnClickListener { addSuggestedChord(suggestion) }
+        }
+    }
+
+    private fun recommendationReason(suggestion: ChordRecommendation): String = when (suggestion.kind) {
+        RecommendationKind.DIATONIC -> getString(R.string.improv_suggestion_fit_diatonic)
+        RecommendationKind.BLUES -> getString(R.string.improv_suggestion_fit_blues)
+        RecommendationKind.SCALE_FIT -> getString(
+            R.string.improv_suggestion_fit_scale,
+            suggestion.fit,
+            suggestion.toneCount
+        )
+    }
+
+    private fun addSuggestedChord(suggestion: ChordRecommendation) {
+        stopPlayback()
+        val section = sections.getOrNull(selectedSection) ?: return
+        val chord = ImprovChord(suggestion.rootPc, suggestion.quality)
+        val chords = section.chords + chord
+        sections[selectedSection] = section.copy(chords = chords)
+        invalidateTimeline()
+        setActiveStep(firstStepOfSection(selectedSection) + chords.lastIndex)
+        saveSections()
+        renderAll()
+        playGuideNote(chord)
     }
 
     private fun currentProgression(): ImprovProgression? =
@@ -559,9 +684,11 @@ class ImprovisationActivity : AppCompatActivity() {
     private fun applyGuidedProgression(
         guided: GuidedProgression,
         keyRootPc: Int,
-        autoPlay: Boolean
+        autoPlay: Boolean,
+        loop: Boolean = false
     ) {
         stopPlayback()
+        loopPlayback = loop
         saveSections()
         val built = guidedProgressionUseCase.buildProgression(guided, keyRootPc, useFlats)
         val existing = progressions.indexOfFirst { it.id == built.id }
@@ -750,6 +877,7 @@ class ImprovisationActivity : AppCompatActivity() {
             improvShowChord = showChord
         )
         binding.improvFretboard.config = config
+        binding.improvFretboard.stringSelection = selectedStrings
         if (active != null) {
             val cardTuning = if (isGuitar) tuning else Tunings.STANDARD
             binding.improvChordDiagram.visibility = View.VISIBLE
@@ -1006,26 +1134,16 @@ class ImprovisationActivity : AppCompatActivity() {
         onPicked: (ImprovChord) -> Unit
     ) {
         val dialogBinding = DialogImprovChordBinding.inflate(layoutInflater)
-        val rootNames = (0..11).map { Pitch.name(it, useFlats) }
-        dialogBinding.rootSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_item,
-            rootNames
-        ).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        dialogBinding.rootSpinner.setSelection(initial.rootPc.coerceIn(0, 11))
-
-        val qualityNames = Chords.all.map { it.name }
-        dialogBinding.qualitySpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_item,
-            qualityNames
-        ).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        val qualityIndex = Chords.all.indexOf(initial.quality).coerceAtLeast(0)
-        dialogBinding.qualitySpinner.setSelection(qualityIndex)
+        val chordPanel = ChordPickerPanel(
+            activity = this,
+            binding = dialogBinding.chordPicker,
+            useFlats = useFlats,
+            allowBass = false,
+            initial = SongChord(initial.rootPc, initial.quality),
+            onPreview = { chord ->
+                playGuideNote(ImprovChord(chord.rootPc, chord.quality))
+            }
+        )
 
         dialogBinding.principalSwitch.isChecked = initial.principalOnly
 
@@ -1060,10 +1178,6 @@ class ImprovisationActivity : AppCompatActivity() {
             .setTitle(title)
             .setView(dialogBinding.root)
             .setPositiveButton(positive) { _, _ ->
-                val root = dialogBinding.rootSpinner.selectedItemPosition.coerceIn(0, 11)
-                val quality = Chords.all.getOrNull(
-                    dialogBinding.qualitySpinner.selectedItemPosition
-                ) ?: Chords.MAJOR
                 val bars = barsOptions.getOrNull(
                     dialogBinding.barsSpinner.selectedItemPosition
                 ) ?: ImprovChord.DEFAULT_BARS_PER_CHORD
@@ -1072,8 +1186,8 @@ class ImprovisationActivity : AppCompatActivity() {
                 ) ?: ImprovChord.DEFAULT_HITS_PER_BAR
                 onPicked(
                     ImprovChord(
-                        rootPc = root,
-                        quality = quality,
+                        rootPc = chordPanel.selection.rootPc,
+                        quality = chordPanel.selection.quality,
                         principalOnly = dialogBinding.principalSwitch.isChecked,
                         hitsPerBar = hits,
                         barsPerChord = bars
@@ -1108,25 +1222,6 @@ class ImprovisationActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showScaleRootMenu(anchor: View) {
-        stopPlayback()
-        val popup = PopupMenu(this, anchor)
-        (0..11).forEach { pitchClass ->
-            popup.menu.add(Menu.NONE, pitchClass, pitchClass, Pitch.name(pitchClass, useFlats))
-        }
-        popup.setOnMenuItemClickListener { item ->
-            if (item.itemId in 0..11) {
-                scaleRootAuto = false
-                scaleRootPc = item.itemId
-                viewModel.setScaleRoot(scaleRootPc)
-                renderFretboard()
-                renderGuitarControls()
-            }
-            true
-        }
-        popup.show()
-    }
-
     private fun showScaleDialog() {
         stopPlayback()
         val labels = Scales.all.map { it.name }.toTypedArray()
@@ -1139,6 +1234,8 @@ class ImprovisationActivity : AppCompatActivity() {
                 viewModel.setScaleIndex(which)
                 renderFretboard()
                 renderGuitarControls()
+                refreshProgressionDialog()
+                renderOptionsDialog()
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -1149,6 +1246,7 @@ class ImprovisationActivity : AppCompatActivity() {
         viewModel.setShowScale(showScale)
         renderFretboard()
         renderGuitarControls()
+        renderOptionsDialog()
     }
 
     private fun toggleChordLayer() {
@@ -1156,6 +1254,7 @@ class ImprovisationActivity : AppCompatActivity() {
         viewModel.setShowChord(showChord)
         renderFretboard()
         renderGuitarControls()
+        renderOptionsDialog()
     }
 
     private fun toggleColors() {
@@ -1176,12 +1275,342 @@ class ImprovisationActivity : AppCompatActivity() {
         renderHeader()
     }
 
-    private fun toggleOptions() {
-        val show = binding.optionsBar.visibility != View.VISIBLE
-        binding.optionsBar.visibility = if (show) View.VISIBLE else View.GONE
-        binding.optionsButton.isSelected = show
-        binding.optionsButton.contentDescription =
-            if (show) "Ocultar opciones" else "Mostrar opciones"
+    private fun loadDrumKit() {
+        soundFontRepository.load(SoundProfile.bundledDrums) { font ->
+            if (isFinishing || isDestroyed) return@load
+            audioSession.loadPercussion(font)
+        }
+    }
+
+    private fun toggleDrums() {
+        if (drumsEnabled) {
+            setDrumsEnabled(false)
+        } else {
+            if (drumPattern == null) drumPattern = DrumPatterns.default()
+            setDrumsEnabled(true)
+        }
+    }
+
+    private fun selectDrumPattern(pattern: DrumPattern?) {
+        if (pattern == null) {
+            setDrumsEnabled(false)
+        } else {
+            drumPattern = pattern
+            viewModel.setDrumPattern(pattern.id)
+            setDrumsEnabled(true)
+        }
+    }
+
+    private fun setDrumsEnabled(enabled: Boolean) {
+        drumsEnabled = enabled && drumPattern != null
+        viewModel.setDrumsEnabled(drumsEnabled)
+        audioSession.clearPercussion()
+        if (drumsEnabled && metronomeEnabled) {
+            metronomeEnabled = false
+            viewModel.setMetronome(false)
+            stopMetronome()
+        }
+        renderHeader()
+        renderGuitarControls()
+        renderOptionsDialog()
+    }
+
+    private fun showOptionsDialog() {
+        if (optionsDialog?.isShowing == true) return
+        val dialogBinding = DialogImprovOptionsBinding.inflate(layoutInflater)
+        optionsDialogBinding = dialogBinding
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.improv_options_title)
+            .setView(dialogBinding.root)
+            .setNegativeButton(R.string.close, null)
+            .setOnDismissListener {
+                optionsDialogBinding = null
+                optionsDialog = null
+            }
+            .create()
+        optionsDialog = dialog
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.9f).toInt()
+        )
+        renderOptionsDialog()
+    }
+
+    private fun renderOptionsDialog() {
+        val b = optionsDialogBinding ?: return
+        b.optionsPreviewTitle.text = scale.name
+        b.optionsPreviewSubtitle.text = getString(
+            R.string.improv_options_preview_subtitle,
+            Pitch.name(scaleRootPc, useFlats),
+            scale.formula
+        )
+        val section = sections.getOrNull(selectedSection)
+        val chordCount = sections.sumOf { it.chords.size }
+        val chordCountLabel = if (chordCount == 1) "1 acorde" else "$chordCount acordes"
+        b.optionsPreviewProgression.text = getString(
+            R.string.improv_options_preview_progression_labels,
+            currentProgression()?.name ?: "Improvisación",
+            section?.name ?: "Sin sección",
+            chordCountLabel,
+            barStatusText()
+        )
+        b.optionsProgressionSummary.text = buildString {
+            val sectionCount = sections.size
+            append(if (sectionCount == 1) "1 sección" else "$sectionCount secciones")
+            append(" · ")
+            append(if (chordCount == 1) "1 acorde" else "$chordCount acordes")
+        }
+
+        renderOptionsTonicGrid(b)
+        renderOptionsScaleGrid(b)
+        renderOptionsLayers(b)
+        renderOptionsStrings(b)
+        renderOptionsDrums(b)
+
+        b.optionsEditButton.setOnClickListener {
+            optionsDialog?.dismiss()
+            showProgressionDialog()
+        }
+        b.optionsLibraryButton.setOnClickListener {
+            optionsDialog?.dismiss()
+            showLibraryDialog()
+        }
+        b.optionsGuidedButton.setOnClickListener {
+            optionsDialog?.dismiss()
+            guidedController.show()
+        }
+        b.optionsLoopButton.isSelected = loopPlayback
+        b.optionsLoopButton.contentDescription =
+            if (loopPlayback) "Desactivar repetición" else "Activar repetición"
+        b.optionsLoopButton.setOnClickListener {
+            loopPlayback = !loopPlayback
+            renderGuitarControls()
+            renderOptionsDialog()
+        }
+        b.optionsMoreScalesButton.setOnClickListener { showScaleDialog() }
+
+        populateSuggestionChips(
+            b.optionsSuggestedChords,
+            section?.name.orEmpty()
+        )
+    }
+
+    private fun renderOptionsTonicGrid(b: DialogImprovOptionsBinding) {
+        b.optionsTonicGrid.removeAllViews()
+        (0..11).chunked(4).forEach { rowItems ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            rowItems.forEach { pitchClass ->
+                val chip = createNoteChip(pitchClass, pitchClass == scaleRootPc)
+                chip.setOnClickListener {
+                    stopPlayback()
+                    scaleRootAuto = false
+                    scaleRootPc = pitchClass
+                    viewModel.setScaleRoot(scaleRootPc)
+                    renderFretboard()
+                    renderGuitarControls()
+                    renderOptionsDialog()
+                }
+                row.addView(
+                    chip,
+                    LinearLayout.LayoutParams(0, dp(56), 1f).apply {
+                        marginStart = dp(3)
+                        marginEnd = dp(3)
+                        bottomMargin = dp(4)
+                    }
+                )
+            }
+            repeat(4 - rowItems.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            }
+            b.optionsTonicGrid.addView(row)
+        }
+    }
+
+    private fun renderOptionsScaleGrid(b: DialogImprovOptionsBinding) {
+        val scales = if (scale in commonScales) {
+            commonScales
+        } else {
+            listOf(scale) + commonScales
+        }
+        b.optionsScaleGrid.removeAllViews()
+        scales.chunked(2).forEach { rowItems ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            rowItems.forEach { candidate ->
+                val chip = createScaleChip(candidate, candidate == scale)
+                chip.setOnClickListener {
+                    stopPlayback()
+                    scale = candidate
+                    viewModel.setScaleIndex(Scales.all.indexOf(candidate))
+                    renderFretboard()
+                    renderGuitarControls()
+                    renderOptionsDialog()
+                }
+                row.addView(
+                    chip,
+                    LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                        marginStart = dp(3)
+                        marginEnd = dp(3)
+                        bottomMargin = dp(4)
+                    }
+                )
+            }
+            repeat(2 - rowItems.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            }
+            b.optionsScaleGrid.addView(row)
+        }
+    }
+
+    private fun renderOptionsLayers(b: DialogImprovOptionsBinding) {
+        b.optionsShowScaleButton.isSelected = showScale
+        b.optionsShowChordButton.isSelected = showChord
+        b.optionsShowScaleButton.contentDescription =
+            if (showScale) "Ocultar notas de la escala" else "Mostrar notas de la escala"
+        b.optionsShowChordButton.contentDescription =
+            if (showChord) "Ocultar notas del acorde" else "Mostrar notas del acorde"
+        b.optionsShowScaleButton.setOnClickListener { toggleScaleLayer() }
+        b.optionsShowChordButton.setOnClickListener { toggleChordLayer() }
+    }
+
+    private fun renderOptionsStrings(b: DialogImprovOptionsBinding) {
+        val selection = selectedStrings
+        b.optionsStringsButton.text = if (selection == null) {
+            getString(R.string.chord_strings)
+        } else {
+            getString(R.string.chord_strings_active_chip, selection.size)
+        }
+        b.optionsStringsButton.isSelected = selection != null
+        b.optionsStringsButton.contentDescription = if (selection == null) {
+            getString(R.string.chord_strings_description)
+        } else {
+            getString(
+                R.string.chord_strings_selected_description,
+                selectedStringNames(selection)
+            )
+        }
+        b.optionsStringsButton.setOnClickListener {
+            stringSelectionDialog.show(
+                selectedStrings,
+                R.string.chord_strings_improv_hint
+            ) { picked ->
+                selectedStrings = picked
+                binding.improvFretboard.stringSelection = picked
+                renderOptionsDialog()
+            }
+        }
+    }
+
+    private fun renderOptionsDrums(b: DialogImprovOptionsBinding) {
+        b.optionsDrumPatterns.removeAllViews()
+        val off = createDrumChip(getString(R.string.drums_off), !drumsEnabled)
+        off.setOnClickListener { selectDrumPattern(null) }
+        b.optionsDrumPatterns.addView(off, drumChipParams())
+        DrumPatterns.all.forEach { candidate ->
+            val selected = drumsEnabled && drumPattern?.id == candidate.id
+            val chip = createDrumChip(candidate.name, selected)
+            chip.setOnClickListener { selectDrumPattern(candidate) }
+            b.optionsDrumPatterns.addView(chip, drumChipParams())
+        }
+    }
+
+    private fun createDrumChip(label: String, selected: Boolean): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = 12f
+            gravity = Gravity.CENTER
+            maxLines = 1
+            isSelected = selected
+            setTextColor(
+                getColor(if (selected) R.color.text_primary else R.color.text_secondary)
+            )
+            setBackgroundResource(R.drawable.bg_picker_chip)
+            isClickable = true
+            isFocusable = true
+            minHeight = dp(44)
+            setPadding(dp(12), dp(2), dp(12), dp(2))
+        }
+
+    private fun drumChipParams(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            dp(44)
+        ).apply {
+            marginEnd = dp(6)
+        }
+
+    private fun createNoteChip(pitchClass: Int, selected: Boolean): TextView {
+        val text = SpannableStringBuilder(Pitch.name(pitchClass, useFlats))
+        text.append("\n")
+        val subtitleStart = text.length
+        text.append(Pitch.solfegeName(pitchClass, useFlats))
+        text.setSpan(
+            RelativeSizeSpan(0.62f),
+            subtitleStart,
+            text.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        text.setSpan(
+            ForegroundColorSpan(getColor(R.color.text_secondary)),
+            subtitleStart,
+            text.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        return TextView(this).apply {
+            this.text = text
+            textSize = 14f
+            gravity = Gravity.CENTER
+            maxLines = 2
+            isSelected = selected
+            setTextColor(getColor(R.color.text_primary))
+            setBackgroundResource(R.drawable.bg_picker_chip)
+            isClickable = true
+            isFocusable = true
+            minHeight = dp(56)
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+    }
+
+    private fun createScaleChip(candidate: ScaleMode, selected: Boolean): TextView =
+        TextView(this).apply {
+            text = candidate.name
+            textSize = 11f
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            isSelected = selected
+            setTextColor(
+                getColor(if (selected) R.color.text_primary else R.color.text_secondary)
+            )
+            setBackgroundResource(R.drawable.bg_picker_chip)
+            isClickable = true
+            isFocusable = true
+            minHeight = dp(44)
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+        }
+
+    private fun selectedStringNames(selection: Set<Int>): String =
+        selection.sortedDescending().joinToString("·") { index ->
+            val note = Pitch.name(
+                Pitch.pitchClass(tuning.strings[index].openMidi),
+                useFlats
+            )
+            if (index == 0) note.lowercase() else note
+        }
+
+    private fun barStatusText(): String {
+        val bars = bars()
+        val bar = bars.getOrNull(activeBar)
+        return when {
+            bars.isEmpty() -> getString(R.string.no_bars)
+            bar != null -> getString(R.string.bar_indicator, bar.globalBar, bars.size)
+            else -> getString(R.string.no_active_bar)
+        }
     }
 
     private fun togglePlayback() {
@@ -1199,12 +1628,14 @@ class ImprovisationActivity : AppCompatActivity() {
             return
         }
         playing = true
+        audioSession.clearPercussion()
         val startBar = if (activeBar in bars.indices) activeBar else 0
         playbackController.start(bars, startBar, bpm)
     }
 
     private fun beginBar() {
         startMetronomeForBar()
+        startDrumsForBar()
         val bar = bars().getOrNull(activeBar)
         if (bar != null) {
             if (isGuitar) {
@@ -1219,9 +1650,22 @@ class ImprovisationActivity : AppCompatActivity() {
         playing = false
         playbackController.stop()
         stopMetronome()
+        audioSession.clearPercussion()
         arpeggioRunnable?.let { arpeggioHandler.removeCallbacks(it) }
         arpeggioRunnable = null
         if (::binding.isInitialized) renderHeader()
+    }
+
+    private fun startDrumsForBar() {
+        val pattern = drumPattern ?: return
+        if (!drumsEnabled) return
+        pattern.hits.forEach { hit ->
+            audioSession.playPercussion(
+                note = hit.note,
+                velocity = hit.velocity,
+                delayMs = DrumPattern.offsetMs(hit.step, bpm)
+            )
+        }
     }
 
     private fun startMetronomeForBar() {
@@ -1270,7 +1714,6 @@ class ImprovisationActivity : AppCompatActivity() {
 
     private fun playArpeggio() {
         if (isGuitar) return
-        val guitarSynth = synth ?: return
         arpeggioRunnable?.let { arpeggioHandler.removeCallbacks(it) }
         arpeggioRunnable = null
         val bar = bars().getOrNull(activeBar) ?: return
@@ -1299,7 +1742,7 @@ class ImprovisationActivity : AppCompatActivity() {
                 if (!playing) return
                 val (stringIndex, fret) = positions[hit % positions.size]
                 val string = tuning.strings.getOrNull(stringIndex) ?: return
-                guitarSynth.pluck(stringIndex, string.openMidi + fret)
+                audioSession.pluck(stringIndex, string.openMidi + fret)
                 binding.improvFretboard.highlightNote(stringIndex, fret, reveal = false)
                 hit++
                 if (hit < hits) {
@@ -1330,7 +1773,6 @@ class ImprovisationActivity : AppCompatActivity() {
 
     private fun playGuideNote(chord: ImprovChord) {
         if (!isGuitar) return
-        val guitarSynth = synth ?: return
         val position = SequencePositions.lowestRootPosition(
             chord.rootPc,
             tuning,
@@ -1338,7 +1780,7 @@ class ImprovisationActivity : AppCompatActivity() {
         ) ?: return
         val (stringIndex, fret) = position.stringIndex to position.fret
         val string = tuning.strings.getOrNull(stringIndex) ?: return
-        guitarSynth.pluck(stringIndex, string.openMidi + fret)
+        audioSession.pluck(stringIndex, string.openMidi + fret)
         binding.improvFretboard.highlightNote(stringIndex, fret, reveal = false)
     }
 
@@ -1378,47 +1820,6 @@ class ImprovisationActivity : AppCompatActivity() {
         if (scaleRootAuto) scaleRootPc = firstChordRoot()
     }
 
-    private fun refreshSoundProfile() {
-        val guitarSynth = synth ?: return
-        val family = if (isGuitar) SoundFontFamily.GUITAR else SoundFontFamily.BASS
-        val resolved = SoundFontCatalog.resolve(soundProfile, family)
-        if (resolved != soundProfile) {
-            soundProfile = resolved
-            settingsRepository.saveSoundProfile(resolved)
-        }
-        if (soundProfile.kind == SoundKind.SYNTHETIC) {
-            if (loadedSoundProfile != null || loadingSoundProfile != null) {
-                guitarSynth.setSoundFont(null)
-                loadedSoundProfile = null
-                loadingSoundProfile = null
-            }
-            return
-        }
-        if (loadedSoundProfile == soundProfile ||
-            loadingSoundProfile == soundProfile ||
-            failedSoundProfile == soundProfile
-        ) {
-            return
-        }
-        val target = soundProfile
-        guitarSynth.setSoundFont(null)
-        loadingSoundProfile = target
-        soundFontRepository.load(target) { font ->
-            if (loadingSoundProfile == target) loadingSoundProfile = null
-            if (isFinishing || isDestroyed) return@load
-            if (soundProfile != target) return@load
-            if (font != null) {
-                guitarSynth.setSoundFont(font)
-                loadedSoundProfile = target
-                failedSoundProfile = null
-            } else {
-                loadedSoundProfile = null
-                failedSoundProfile = target
-                Toast.makeText(this, R.string.sound_load_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
@@ -1433,6 +1834,7 @@ class ImprovisationActivity : AppCompatActivity() {
         const val EXTRA_GUIDED_ID = "extra_guided_id"
         const val EXTRA_GUIDED_KEY = "extra_guided_key"
         const val EXTRA_GUIDED_PLAY = "extra_guided_play"
+        const val EXTRA_GUIDED_LOOP = "extra_guided_loop"
 
         private const val DEFAULT_BPM = 80
         private const val MIN_BPM = 40

@@ -45,6 +45,28 @@
                 android:orientation="horizontal" />
         </HorizontalScrollView>
 
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/guidedStyleRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/guidedLoopSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/guided_loop"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp" />
+
         <LinearLayout
             android:id="@+id/guidedList"
             android:layout_width="match_parent"

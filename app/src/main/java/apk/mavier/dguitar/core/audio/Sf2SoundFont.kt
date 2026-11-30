@@ -93,6 +93,30 @@ class Sf2SoundFont(
         return listOfNotNull(nearest)
     }
 
+    /**
+     * Percussion is stored in General MIDI bank 128. Some drum-only fonts keep
+     * the kit in bank 0, so that is accepted as a fallback when no 128 bank is
+     * present.
+     */
+    fun percussionPreset(): Sf2Preset? =
+        presets.firstOrNull { it.bank == PERCUSSION_BANK && it.program == 0 }
+            ?: presets.firstOrNull { it.bank == PERCUSSION_BANK }
+            ?: presets.firstOrNull { it.bank == 0 && it.program == 0 }
+
+    fun hasPercussion(): Boolean =
+        presets.any { it.bank == PERCUSSION_BANK }
+
+    /**
+     * Drum zones must match the requested key exactly. Falling back to the
+     * nearest zone would turn an unsupported note into a random drum.
+     */
+    fun percussionZones(midi: Int, velocity: Int): List<Sf2Zone> {
+        val preset = percussionPreset() ?: return emptyList()
+        return preset.zones
+            .filter { it.matches(midi, velocity) }
+            .take(MAX_LAYERS)
+    }
+
     private fun keyDistance(zone: Sf2Zone, midi: Int): Int = when {
         midi < zone.keyLow -> zone.keyLow - midi
         midi > zone.keyHigh -> midi - zone.keyHigh
@@ -101,6 +125,7 @@ class Sf2SoundFont(
 
     companion object {
         const val MAX_LAYERS = 4
+        const val PERCUSSION_BANK = 128
 
         fun parse(bytes: ByteArray): Sf2SoundFont {
             require(bytes.size >= 12) { "SoundFont demasiado pequeño" }

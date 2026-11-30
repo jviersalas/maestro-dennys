@@ -26,8 +26,11 @@ class GuidedProgressionsDialogController(
     private val useCase: BuildGuidedProgressionUseCase,
     private val keyProvider: () -> Int,
     private val useFlatsProvider: () -> Boolean,
-    private val onPractice: (GuidedProgression, Int) -> Unit
+    private val onPractice: (GuidedProgression, Int, Boolean) -> Unit
 ) {
+
+    private var loopRequested = false
+    private var selectedStyle: String? = null
 
     fun show() {
         val dialogBinding = DialogGuidedProgressionsBinding.inflate(activity.layoutInflater)
@@ -37,18 +40,46 @@ class GuidedProgressionsDialogController(
             .setNegativeButton(R.string.close, null)
             .create()
 
+        dialogBinding.guidedLoopSwitch.isChecked = loopRequested
+        dialogBinding.guidedLoopSwitch.contentDescription =
+            activity.getString(R.string.guided_loop_description)
+        dialogBinding.guidedLoopSwitch.setOnCheckedChangeListener { _, checked ->
+            loopRequested = checked
+        }
+
         val chips = ArrayList<TextView>(12)
         for (pitchClass in 0..11) {
             val chip = createKeyChip()
             chip.setOnClickListener {
                 keyRootPc = pitchClass
-                render(dialogBinding, keyRootPc, chips, dialog)
+                render(dialogBinding, keyRootPc, chips, emptyList(), dialog)
             }
             chips.add(chip)
             dialogBinding.guidedKeyRow.addView(chip)
         }
 
-        render(dialogBinding, keyRootPc, chips, dialog)
+        val allProgressions = useCase.all()
+        val styleChips = ArrayList<Pair<String?, TextView>>()
+        val styles = listOf<String?>(null) + GROUP_ORDER.filter { group ->
+            allProgressions.any { styleGroup(it) == group }
+        }
+        for (style in styles) {
+            val chip = createKeyChip()
+            val label = style ?: activity.getString(R.string.guided_all_styles)
+            chip.text = label
+            chip.contentDescription = activity.getString(
+                R.string.guided_style_description,
+                label
+            )
+            chip.setOnClickListener {
+                selectedStyle = style
+                render(dialogBinding, keyRootPc, chips, styleChips, dialog)
+            }
+            styleChips.add(style to chip)
+            dialogBinding.guidedStyleRow.addView(chip)
+        }
+
+        render(dialogBinding, keyRootPc, chips, styleChips, dialog)
         dialog.show()
     }
 
@@ -56,10 +87,14 @@ class GuidedProgressionsDialogController(
         dialogBinding: DialogGuidedProgressionsBinding,
         keyRootPc: Int,
         chips: List<TextView>,
+        styleChips: List<Pair<String?, TextView>>,
         dialog: AlertDialog
     ) {
         val useFlats = useFlatsProvider()
-        val progressions = useCase.all()
+        val allProgressions = useCase.all()
+        val progressions = selectedStyle?.let { style ->
+            allProgressions.filter { styleGroup(it) == style }
+        } ?: allProgressions
         dialogBinding.guidedSubtitle.text = activity.getString(
             R.string.guided_subtitle_value,
             Pitch.name(keyRootPc, useFlats),
@@ -76,33 +111,76 @@ class GuidedProgressionsDialogController(
             )
         }
 
+        styleChips.forEach { (style, chip) ->
+            chip.isSelected = style == selectedStyle
+        }
+
         dialogBinding.guidedList.removeAllViews()
-        for (progression in progressions) {
-            val row = ItemGuidedProgressionBinding.inflate(
-                activity.layoutInflater,
-                dialogBinding.guidedList,
-                false
-            )
-            row.guidedName.text = progression.name
-            val barsLabel = activity.getString(R.string.bars_count, progression.totalBars)
-            row.guidedDegrees.text = "${progression.degrees} · $barsLabel"
-            row.guidedChords.text = chordsText(progression, keyRootPc, useFlats)
-            row.guidedScale.text = activity.getString(
-                R.string.suggested_scale,
-                progression.scaleLabel(keyRootPc, useFlats)
-            )
-            row.practiceButton.contentDescription = activity.getString(
-                R.string.guided_practice_description,
-                progression.name,
-                Pitch.name(keyRootPc, useFlats)
-            )
-            row.practiceButton.setOnClickListener {
-                onPractice(progression, keyRootPc)
-                dialog.dismiss()
+        val grouped = progressions.groupBy(::styleGroup)
+        val orderedGroups = mutableListOf<Pair<String, List<GuidedProgression>>>()
+        GROUP_ORDER.forEach { group ->
+            grouped[group]?.let { orderedGroups.add(group to it) }
+        }
+        grouped.forEach { (group, items) ->
+            if (group !in GROUP_ORDER) orderedGroups.add(group to items)
+        }
+
+        for ((group, items) in orderedGroups) {
+            addGroupHeader(dialogBinding, group, items.size)
+            for (progression in items) {
+                val row = ItemGuidedProgressionBinding.inflate(
+                    activity.layoutInflater,
+                    dialogBinding.guidedList,
+                    false
+                )
+                row.guidedName.text = progression.name
+                val barsLabel = activity.getString(R.string.bars_count, progression.totalBars)
+                row.guidedDegrees.text = "${progression.degrees} · $barsLabel"
+                row.guidedChords.text = chordsText(progression, keyRootPc, useFlats)
+                row.guidedScale.text = activity.getString(
+                    R.string.suggested_scale,
+                    progression.scaleLabel(keyRootPc, useFlats)
+                )
+                row.practiceButton.contentDescription = activity.getString(
+                    R.string.guided_practice_description,
+                    progression.name,
+                    Pitch.name(keyRootPc, useFlats)
+                )
+                row.practiceButton.setOnClickListener {
+                    onPractice(progression, keyRootPc, loopRequested)
+                    dialog.dismiss()
+                }
+                dialogBinding.guidedList.addView(row.root)
             }
-            dialogBinding.guidedList.addView(row.root)
         }
     }
+
+    private fun addGroupHeader(
+        dialogBinding: DialogGuidedProgressionsBinding,
+        group: String,
+        count: Int
+    ) {
+        val header = TextView(activity).apply {
+            text = activity.getString(R.string.guided_group_header, group, count)
+            setTextColor(ContextCompat.getColor(activity, R.color.accent))
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(16), 0, dp(4))
+        }
+        dialogBinding.guidedList.addView(header)
+    }
+
+    private fun styleGroup(progression: GuidedProgression): String =
+        when (progression.category) {
+            "Rock" -> "Rock"
+            "Pop", "Balada" -> "Pop"
+            "Blues" -> "Blues"
+            "Jazz", "Jazz menor" -> "Jazz"
+            "Funk" -> "Funk / Soul / R&B"
+            "Metal" -> "Metal"
+            "Latino", "Andaluza" -> "Flamenco / Latino / Folclore"
+            else -> "Otras"
+        }
 
     private fun chordsText(
         progression: GuidedProgression,
@@ -151,4 +229,17 @@ class GuidedProgressionsDialogController(
 
     private fun dp(value: Int): Int =
         (value * activity.resources.displayMetrics.density).toInt()
+
+    private companion object {
+        val GROUP_ORDER = listOf(
+            "Rock",
+            "Pop",
+            "Blues",
+            "Jazz",
+            "Funk / Soul / R&B",
+            "Metal",
+            "Flamenco / Latino / Folclore",
+            "Otras"
+        )
+    }
 }

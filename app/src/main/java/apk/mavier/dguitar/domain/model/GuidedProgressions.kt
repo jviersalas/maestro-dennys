@@ -236,7 +236,7 @@ object GuidedProgressions {
             ),
             suggestedScale = major
         )
-    )
+    ) + GuidedProgressionCatalog.all()
 
     fun byId(id: String): GuidedProgression? = all.firstOrNull { it.id == id }
 }

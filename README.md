@@ -30,14 +30,25 @@
   Improvisación o Afinación, y puedes volver a él desde cualquier módulo.
 - **Módulos de aprendizaje**: panel con portadas propias, acceso directo a cada
   sección y botón para cambiar de instrumento sin reiniciar el recorrido.
+- **Cancionero**: guarda canciones con sus partes (verso, coro, puente…),
+  cuadrícula de compases, letra opcional, repetición de partes (`×N`) y un panel
+  de guía con el diagrama del acorde seleccionado. Durante la reproducción cada
+  acorde suena una vez y se mantiene durante su parte del compás, con
+  desplazamiento automático para mantener visible el compás actual y el
+  siguiente. Incluye canciones de ejemplo listas para abrir y archivos
+  `.MDennys` para compartirlas entre usuarios.
 - **Improvisación más completa**: varias progresiones guardadas por instrumento,
   metrónomo con acento, capas independientes de escala/acorde/colores/grados,
   tónica y escala configurables, y la posibilidad de tocar el mástil para
   escuchar cada nota, también en guitarra.
-- **Progresiones guiadas**: catálogo de progresiones por género (pop, rock,
-  jazz, blues, andaluza, menor y clásica) con escala sugerida, transposición
-  instantánea a cualquier tonalidad y botón **Practicar** que abre el mástil con
-  metrónomo y la capa de escala ya configurados.
+- **Batería pop/rock**: patrones de batería con el SF2 **Tama Rock Star**
+  sincronizados con la improvisación, botón de activación rápida, selector de
+  patrón y opción **Sin batería**. Incluye un sintetizador de percusión de
+  respaldo si el kit no carga.
+- **Progresiones guiadas**: catálogo de **133 progresiones** por estilo (rock,
+  pop, blues, jazz, funk/soul, metal y flamenco/latino) con escala sugerida,
+  transposición instantánea a cualquier tonalidad, botón **Practicar** y opción
+  de **Loop** para repetir la progresión al terminar.
 - **Sonido SF2**: sampler SoundFont 2 propio con dos bancos incluidos
   (guitarra acústica y bajo YR), selector en Ajustes, importación de otros
   `.sf2` y vuelta al sintetizador Karplus–Strong.
@@ -47,8 +58,8 @@
   calidad (diatónica, mayor o menor) manteniendo pulsado.
 - **Rendimiento**: el mástil cachea geometría, voicings y modelo de dibujo para
   no recalcular por frame; la improvisación reutiliza su línea de tiempo.
-- **Release optimizado**: R8 activo; el APK de release pesa ~7.1 MB frente a
-  ~13 MB del debug.
+- **Release optimizado**: R8 activo; el APK de release pesa ~12.4 MB frente a
+  ~19.4 MB del debug (incluye los tres SF2).
 - **Calidad**: tests unitarios del dominio y GitHub Actions para tests, lint y
   build.
 - **Textos centralizados** en `strings.xml`, listos para futuras traducciones.
@@ -63,12 +74,14 @@
 | **Afinaciones** | Estándar, Drop D, medio tono abajo, DADGAD, Open G, Open E |
 | **Escalas** | 51 escalas y modos |
 | **Acordes** | 24 tipos de acorde |
-| **Improvisación** | 40–220 BPM · progresiones guardadas · metrónomo |
-| **Progresiones guiadas** | 13 progresiones por género · transposición libre |
-| **Sonido** | 2 SF2 incluidos (guitarra/bajo) + importación |
+| **Improvisación** | 40–220 BPM · progresiones guardadas · metrónomo · batería pop/rock |
+| **Progresiones guiadas** | 133 progresiones por estilo · loop · transposición libre |
+| **Cancionero** | Canciones con partes, bloques de acordes y reproducción |
+| **Batería** | 8 patrones pop/rock · SF2 Tama Rock Star · respaldo sintetizado |
+| **Sonido** | 3 SF2 incluidos (guitarra, bajo y batería) + importación |
 | **Tests** | Dominio, audio, geometría del mástil y playback |
 | **CI** | GitHub Actions (tests + lint + build) |
-| **Release** | R8 activo (~7.1 MB) |
+| **Release** | R8 activo (~12.4 MB) |
 | **Idioma** | Español |
 
 ## Contenido
@@ -95,6 +108,9 @@ y la fórmula de intervalos. Puedes escuchar la escala completa en secuencia,
 subiendo y bajando, y ver las posiciones del patrón CAGED. Al abrir por primera
 vez se parte de la **pentatónica menor**; puedes cambiar de escala, tónica,
 patrón, colores y grados desde la barra superior.
+
+El botón **Cuerdas** permite limitar la vista a 2 o 3 cuerdas: las demás se
+atenúan con una X y solo se muestran las notas de las cuerdas seleccionadas.
 
 Algunas escalas base:
 
@@ -145,7 +161,25 @@ Se dibujan las notas del acorde, su formación y sus grados. En guitarra puedes
 | **Extensiones** | 6, m6, add9, 9, m9, Maj9 |
 
 Cada acorde muestra su **cifrado** (C, Am, G7…), su **nombre completo** y sus
-**notas reales** coloreadas por función armónica.
+**notas reales** coloreadas por función armónica. El selector de acordes usa el
+mismo menú amigable del Cancionero: cuadrícula de notas y tipos, vista previa
+con sonido y lectura en solfeo. Las notas se muestran con su cifra y su nombre
+en pequeño (por ejemplo **G** con **Sol**), tanto en el encabezado como en
+cada opción del selector.
+
+### Cuerdas del acorde
+
+El botón **Cuerdas** permite elegir **2 o 3 cuerdas** para el acorde. El mástil
+principal muestra los voicings solo sobre esas cuerdas y atenúa las demás, sin
+pantallas ni tarjetas aparte. Con **2 cuerdas** se busca la raíz y la tercera;
+con **3** se completa con otra nota del acorde.
+
+- Presets **3 primeras** (e–B–G), **3 graves** (E–A–D) y **D–G–B**; **Quitar**
+  vuelve al acorde completo en todo el mástil.
+- Las posiciones se limitan a una separación máxima de **4 trastes** y se
+  muestran en la ventana visible del mástil; al desplazarlo aparecen las demás.
+- Las cuerdas no usadas quedan atenuadas y marcadas con **X**.
+- Tocar una nota del mástil la reproduce; **Púa** toca el voicing visible.
 
 ---
 
@@ -194,8 +228,13 @@ cualquier tonalidad y se puede practicar directamente.
 | i–VI–III–VII · i–iv–v | Menor | Menor natural |
 | Canon I–V–vi–iii–IV–I–IV–V | Clásica | Mayor |
 
-Al tocar **Practicar**, la progresión se carga en el módulo de improvisación con
-el mástil, el metrónomo y la capa de escala activos, lista para sonar.
+El catálogo está agrupado por estilo y se puede filtrar desde los chips de la
+parte superior (**Todas**, **Rock**, **Pop**, **Blues**, **Jazz**, etc.) sin
+tener que recorrer la lista completa. Al tocar **Practicar**, la progresión se
+carga en el módulo de improvisación con el mástil, el metrónomo y la capa de
+escala activos, lista para sonar. La opción **Loop** repite la progresión
+automáticamente; también se puede activar o desactivar desde el chip **Loop**
+durante la práctica.
 
 ---
 
@@ -208,6 +247,11 @@ Un laboratorio para crear progresiones por secciones y practicar sobre ellas:
 - **Secciones y acordes** propios (tónica + calidad), con compases por acorde.
 - **Tempo ajustable** entre **40 y 220 BPM**, recordado por instrumento.
 - **Metrónomo** con acento en el primer tiempo.
+- **Batería pop/rock**: 8 patrones (pop, pop rock, rock, balada y medio tiempo)
+  que siguen el compás de la progresión. Se activan con el botón de batería de
+  la barra superior o desde **Opciones → Batería**, e incluyen **Sin batería**.
+  Al activarla, el clic del metrónomo se silencia automáticamente; se puede
+  volver a encender manualmente.
 - Por cada acorde:
   - **Nota principal:** toca solo la nota más grave (la raíz del acorde).
   - **Arreglo:** toca las notas del acorde en arpegio (por defecto).
@@ -216,6 +260,13 @@ Un laboratorio para crear progresiones por secciones y practicar sobre ellas:
   mostrar u ocultar por separado.
 - **Tónica y escala** de improvisación configurables; la tónica puede seguir
   automáticamente al primer acorde de la progresión.
+- **Acordes recomendados** según la escala y la tónica: diatónicos en escalas de
+  7 notas, compatibles en pentatónicas y **I7–IV7–V7** en blues. Toca uno para
+  añadirlo a la sección.
+- **Panel de opciones tipo selector** con vista previa, tónica en cuadrícula,
+  escalas, capas, cuerdas, progresión y acordes sugeridos en el mismo lugar.
+- **Filtro de cuerdas** en el mástil: elige 2 o 3; las demás se atenúan y solo
+  se muestran las notas de las cuerdas seleccionadas.
 - **Toca el mástil** para escuchar la nota, tanto en guitarra como en bajo.
 - El mástil resalta el acorde actual y el siguiente mientras suena la progresión,
   con barra de progreso por compás.
@@ -230,11 +281,19 @@ SF2, selecciona la zona por nota, aplica transposición, loop y envolventes, y
 mezcla las voces en el mismo `AudioTrack` de la app. Si el SF2 no carga, el
 sonido cae automáticamente al sintetizador.
 
+La batería usa un **SF2 de percusión independiente** en el banco 128 de General
+MIDI. Sus golpes se programan en el reloj de audio (no en el `Handler`) para que
+las semicorcheas mantengan una separación estable. Si el kit no carga, suena un
+**sintetizador de percusión** de respaldo.
+
 - **Incluidos**:
   - `Guitar Acoustic` (guitarra acústica, dominio público).
   - `Bass YR` (bajo eléctrico).
+  - `Tama Rock Star` (batería, banco 128; se usa en Improvisación).
 - **Selector**: Ajustes → **Sonido**, con el sintético, los SF2 incluidos para
-  el instrumento actual y los SF2 importados.
+  el instrumento actual y los SF2 importados. También está disponible en
+  **Cancionero → Opciones → Sonido**. La batería no aparece en ese selector:
+  Improvisación carga siempre el kit incluido.
 - **Importación**: desde el mismo diálogo se puede cargar cualquier `.sf2` del
   dispositivo; se copia a la carpeta privada de la app y queda disponible para
   las próximas sesiones.
@@ -251,6 +310,20 @@ sonido cae automáticamente al sintetizador.
   - lectura de Hz y cents, tolerancia de ±5 cents e indicador **EN TONO**.
 - **Audio** de cuerda pulsada (Karplus–Strong) y sampler SF2 opcional para
   escuchar cada nota, con modo bajo.
+- **Cancionero**: lista de canciones con sus partes (verso, coro, puente…),
+  cuadrícula de compases editable, letra opcional, repetición de partes,
+  diagrama del acorde como guía y reproducción donde cada acorde suena una vez
+  y se mantiene durante su parte del compás. Incluye por defecto “Hey Jude” y
+  “Yesterday” de The Beatles.
+  - **Compartir e importar**: desde **Opciones → Compartir .MDennys** se genera
+    un archivo portable con la canción, y el botón **Importar** del cancionero
+    carga una o varias canciones desde ese formato. El archivo `.MDennys` es
+    JSON con la versión del formato, los datos de la canción y sus partes,
+    compases y acordes; se puede enviar por cualquier medio y abrir en otro
+    dispositivo con DGuitar.
+  - **Reproducción fluida**: durante Play solo se actualiza el acorde activo,
+    las pestañas y el desplazamiento; la cuadrícula completa no se reconstruye
+    en cada cambio, incluso en canciones de más de 100 compases.
 - **Secuencia** de escala (subida y bajada) y **púa** de acordes.
 - **Patrones CAGED** seleccionables desde el mástil.
 - **Colores por grado** y **badges de grados** para reconocer la función de cada
@@ -266,8 +339,26 @@ El proyecto incluye tests JVM para la lógica que no depende de Android:
 - posiciones, secuencias y patrones CAGED,
 - círculo armónico y codecs de preferencias,
 - improvisación, línea de tiempo, playback y reproductor de secuencias,
+- patrones de batería pop/rock, offsets por tempo y voz sintética de percusión,
+- cancionero, pasos de canción, playback y codec `.MDennys`,
 - geometría del mástil, voicings y detección de cejillas,
 - analizador de tono (YIN), afinador y resolución de cuerda.
+
+### Módulos compartidos
+
+La UI y el audio reutilizan piezas pequeñas con implementación profunda:
+
+- `ChordSpec`: identidad y lectura común de `SongChord`, `ImprovChord`,
+  `HarmonicChord` y `ModulationChord`.
+- `ChordPickerPanel`: cuadrícula de notas, tipos, bajo opcional y vista previa;
+  lo usan el Cancionero, el módulo Acordes y el editor de Improvisación.
+- `AudioSession`: ciclo de vida del sintetizador, resolución y carga de SF2,
+  persistencia del perfil y protección contra cargas obsoletas.
+- `PlaybackTimeline<T>`: temporización, progreso y finalización compartidos por
+  el Cancionero y la Improvisación.
+- `ChordAudition` y `ChordNotes`: convierten acordes o voicings en notas MIDI y
+  gestionan el silencio previo y la púa.
+- `LearningModuleCatalog`: orden y datos de los módulos, con test de regresión.
 
 Comandos útiles:
 
@@ -309,7 +400,7 @@ Para una build de distribución:
 ```
 
 El APK release se genera como `maestro-dennys.apk`, con **R8** y reducción de
-recursos activos (~7.1 MB). El `debug` no se minifica y pesa más (~13 MB); es
+recursos activos (~12.4 MB). El `debug` no se minifica y pesa más (~19.4 MB); es
 normal.
 
 > El archivo `keystore.properties` y los `.jks` **no** se versionan. La firma de
@@ -323,10 +414,10 @@ normal.
 
 ```
 app/src/main/java/apk/mavier/dguitar/
-├── core/audio/          Síntesis (Karplus–Strong), sampler SF2 y análisis de tono (YIN)
+├── core/audio/          Síntesis (Karplus–Strong), sampler SF2, percusión y análisis de tono (YIN)
 ├── domain/
 │   ├── model/           Música, escalas, acordes, CAGED, armonización,
-│   │                    voicings, timeline, afinador
+│   │                    voicings, timeline, patrones de batería, afinador
 │   ├── repository/      Contratos de datos
 │   └── usecase/         Casos de uso (círculo armónico, improvisación)
 ├── data/
@@ -337,6 +428,7 @@ app/src/main/java/apk/mavier/dguitar/
     ├── learning/        Panel de módulos de aprendizaje
     ├── main/            Mástil, escalas, acordes y diálogo del círculo armónico
     ├── improvisation/   Progresiones, ViewModel, playback y arpegio
+    ├── songbook/        Cancionero, partes, acordes y reproducción
     ├── tuner/           Afinador
     ├── onboarding/      Splash y selección de instrumento
     └── ui/              Vistas del mástil, geometría y modelo de render
