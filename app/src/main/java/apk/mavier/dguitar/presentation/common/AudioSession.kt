@@ -1,6 +1,7 @@
 package apk.mavier.dguitar.presentation.common
 
 import apk.mavier.dguitar.core.audio.AudioOutput
+import apk.mavier.dguitar.core.audio.Sf2SoundFont
 import apk.mavier.dguitar.domain.model.SoundKind
 import apk.mavier.dguitar.domain.model.SoundProfile
 import apk.mavier.dguitar.domain.repository.SettingsRepository
@@ -51,6 +52,18 @@ class AudioSession(
 
     fun silence() {
         output.silence()
+    }
+
+    fun loadPercussion(font: Sf2SoundFont?) {
+        output.loadPercussionFont(font)
+    }
+
+    fun playPercussion(note: Int, velocity: Int, delayMs: Long) {
+        output.playPercussion(note, velocity, delayMs)
+    }
+
+    fun clearPercussion() {
+        output.clearPercussion()
     }
 
     fun select(profile: SoundProfile) {

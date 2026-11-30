@@ -19,6 +19,8 @@ data class ImprovisationSettingsState(
     val showChord: Boolean,
     val showColors: Boolean,
     val metronome: Boolean,
+    val drumPatternId: String?,
+    val drumsEnabled: Boolean,
     val scaleRootPc: Int,
     val scaleIndex: Int
 )
@@ -55,6 +57,14 @@ class ImprovisationViewModel(
         update { it.copy(metronome = value) }
     }
 
+    fun setDrumPattern(id: String?) {
+        update { it.copy(drumPatternId = id) }
+    }
+
+    fun setDrumsEnabled(enabled: Boolean) {
+        update { it.copy(drumsEnabled = enabled) }
+    }
+
     fun setScaleRoot(rootPc: Int) {
         update { it.copy(scaleRootPc = ((rootPc % 12) + 12) % 12) }
     }
@@ -79,6 +89,8 @@ class ImprovisationViewModel(
         showChord = repository.loadShowChord(),
         showColors = repository.loadShowColors(),
         metronome = repository.loadMetronome(),
+        drumPatternId = repository.loadDrumPattern(),
+        drumsEnabled = repository.loadDrumsEnabled(),
         scaleRootPc = repository.loadScaleRoot(),
         scaleIndex = repository.loadScaleIndex()
     )
@@ -90,6 +102,8 @@ class ImprovisationViewModel(
         repository.saveShowChord(state.showChord)
         repository.saveShowColors(state.showColors)
         repository.saveMetronome(state.metronome)
+        repository.saveDrumPattern(state.drumPatternId)
+        repository.saveDrumsEnabled(state.drumsEnabled)
         repository.saveScaleRoot(state.scaleRootPc)
         repository.saveScaleIndex(state.scaleIndex)
     }

@@ -40,6 +40,8 @@ import apk.mavier.dguitar.databinding.ItemImprovProgressionBinding
 import apk.mavier.dguitar.domain.model.ChordRecommendation
 import apk.mavier.dguitar.domain.model.Chords
 import apk.mavier.dguitar.domain.model.ChordTheory
+import apk.mavier.dguitar.domain.model.DrumPattern
+import apk.mavier.dguitar.domain.model.DrumPatterns
 import apk.mavier.dguitar.domain.model.FretboardConfig
 import apk.mavier.dguitar.domain.model.GuidedProgression
 import apk.mavier.dguitar.domain.model.ImprovBar
@@ -57,6 +59,7 @@ import apk.mavier.dguitar.domain.model.ScaleMode
 import apk.mavier.dguitar.domain.model.Scales
 import apk.mavier.dguitar.domain.model.SequencePositions
 import apk.mavier.dguitar.domain.model.SongChord
+import apk.mavier.dguitar.domain.model.SoundProfile
 import apk.mavier.dguitar.domain.model.Tuning
 import apk.mavier.dguitar.domain.model.Tunings
 import apk.mavier.dguitar.domain.model.ViewMode
@@ -105,6 +108,8 @@ class ImprovisationActivity : AppCompatActivity() {
     private var showChord = true
     private var showColors = true
     private var metronomeEnabled = true
+    private var drumPattern: DrumPattern? = null
+    private var drumsEnabled = false
     private var scaleRootPc = 0
     private var scaleRootAuto = true
     private var scale: ScaleMode = Scales.PENTATONIC_MINOR
@@ -171,6 +176,8 @@ class ImprovisationActivity : AppCompatActivity() {
         showChord = saved.showChord
         showColors = saved.showColors
         metronomeEnabled = saved.metronome
+        drumPattern = DrumPatterns.find(saved.drumPatternId)
+        drumsEnabled = saved.drumsEnabled && drumPattern != null
         scale = Scales.all.getOrElse(saved.scaleIndex) {
             Scales.PENTATONIC_MINOR
         }
@@ -217,6 +224,7 @@ class ImprovisationActivity : AppCompatActivity() {
             bassMode = !isGuitar
         }
         audioSession.refresh()
+        loadDrumKit()
         stringSelectionDialog = ChordStringSelectionDialog(
             activity = this,
             tuningProvider = { tuning },
@@ -269,6 +277,11 @@ class ImprovisationActivity : AppCompatActivity() {
         }
         binding.colorsButton.setOnClickListener { toggleColors() }
         binding.metronomeButton.setOnClickListener { toggleMetronome() }
+        binding.drumsButton.setOnClickListener { toggleDrums() }
+        binding.drumsButton.setOnLongClickListener {
+            showOptionsDialog()
+            true
+        }
         binding.optionsButton.setOnClickListener { showOptionsDialog() }
         binding.optionsButton.isSelected = false
         binding.optionsButton.contentDescription = "Opciones de improvisación"
@@ -387,6 +400,10 @@ class ImprovisationActivity : AppCompatActivity() {
         binding.metronomeButton.isSelected = metronomeEnabled
         binding.metronomeButton.contentDescription =
             if (metronomeEnabled) "Desactivar metrónomo" else "Activar metrónomo"
+        binding.drumsButton.isSelected = drumsEnabled
+        binding.drumsButton.contentDescription =
+            if (drumsEnabled) getString(R.string.drums_disable)
+            else getString(R.string.drums_enable)
         binding.playButton.isSelected = playing
         binding.playButton.contentDescription =
             if (playing) "Detener reproducción" else "Reproducir progresión"
@@ -1258,6 +1275,46 @@ class ImprovisationActivity : AppCompatActivity() {
         renderHeader()
     }
 
+    private fun loadDrumKit() {
+        soundFontRepository.load(SoundProfile.bundledDrums) { font ->
+            if (isFinishing || isDestroyed) return@load
+            audioSession.loadPercussion(font)
+        }
+    }
+
+    private fun toggleDrums() {
+        if (drumsEnabled) {
+            setDrumsEnabled(false)
+        } else {
+            if (drumPattern == null) drumPattern = DrumPatterns.default()
+            setDrumsEnabled(true)
+        }
+    }
+
+    private fun selectDrumPattern(pattern: DrumPattern?) {
+        if (pattern == null) {
+            setDrumsEnabled(false)
+        } else {
+            drumPattern = pattern
+            viewModel.setDrumPattern(pattern.id)
+            setDrumsEnabled(true)
+        }
+    }
+
+    private fun setDrumsEnabled(enabled: Boolean) {
+        drumsEnabled = enabled && drumPattern != null
+        viewModel.setDrumsEnabled(drumsEnabled)
+        audioSession.clearPercussion()
+        if (drumsEnabled && metronomeEnabled) {
+            metronomeEnabled = false
+            viewModel.setMetronome(false)
+            stopMetronome()
+        }
+        renderHeader()
+        renderGuitarControls()
+        renderOptionsDialog()
+    }
+
     private fun showOptionsDialog() {
         if (optionsDialog?.isShowing == true) return
         val dialogBinding = DialogImprovOptionsBinding.inflate(layoutInflater)
@@ -1309,6 +1366,7 @@ class ImprovisationActivity : AppCompatActivity() {
         renderOptionsScaleGrid(b)
         renderOptionsLayers(b)
         renderOptionsStrings(b)
+        renderOptionsDrums(b)
 
         b.optionsEditButton.setOnClickListener {
             optionsDialog?.dismiss()
@@ -1448,6 +1506,44 @@ class ImprovisationActivity : AppCompatActivity() {
         }
     }
 
+    private fun renderOptionsDrums(b: DialogImprovOptionsBinding) {
+        b.optionsDrumPatterns.removeAllViews()
+        val off = createDrumChip(getString(R.string.drums_off), !drumsEnabled)
+        off.setOnClickListener { selectDrumPattern(null) }
+        b.optionsDrumPatterns.addView(off, drumChipParams())
+        DrumPatterns.all.forEach { candidate ->
+            val selected = drumsEnabled && drumPattern?.id == candidate.id
+            val chip = createDrumChip(candidate.name, selected)
+            chip.setOnClickListener { selectDrumPattern(candidate) }
+            b.optionsDrumPatterns.addView(chip, drumChipParams())
+        }
+    }
+
+    private fun createDrumChip(label: String, selected: Boolean): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = 12f
+            gravity = Gravity.CENTER
+            maxLines = 1
+            isSelected = selected
+            setTextColor(
+                getColor(if (selected) R.color.text_primary else R.color.text_secondary)
+            )
+            setBackgroundResource(R.drawable.bg_picker_chip)
+            isClickable = true
+            isFocusable = true
+            minHeight = dp(44)
+            setPadding(dp(12), dp(2), dp(12), dp(2))
+        }
+
+    private fun drumChipParams(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            dp(44)
+        ).apply {
+            marginEnd = dp(6)
+        }
+
     private fun createNoteChip(pitchClass: Int, selected: Boolean): TextView {
         val text = SpannableStringBuilder(Pitch.name(pitchClass, useFlats))
         text.append("\n")
@@ -1532,12 +1628,14 @@ class ImprovisationActivity : AppCompatActivity() {
             return
         }
         playing = true
+        audioSession.clearPercussion()
         val startBar = if (activeBar in bars.indices) activeBar else 0
         playbackController.start(bars, startBar, bpm)
     }
 
     private fun beginBar() {
         startMetronomeForBar()
+        startDrumsForBar()
         val bar = bars().getOrNull(activeBar)
         if (bar != null) {
             if (isGuitar) {
@@ -1552,9 +1650,22 @@ class ImprovisationActivity : AppCompatActivity() {
         playing = false
         playbackController.stop()
         stopMetronome()
+        audioSession.clearPercussion()
         arpeggioRunnable?.let { arpeggioHandler.removeCallbacks(it) }
         arpeggioRunnable = null
         if (::binding.isInitialized) renderHeader()
+    }
+
+    private fun startDrumsForBar() {
+        val pattern = drumPattern ?: return
+        if (!drumsEnabled) return
+        pattern.hits.forEach { hit ->
+            audioSession.playPercussion(
+                note = hit.note,
+                velocity = hit.velocity,
+                delayMs = DrumPattern.offsetMs(hit.step, bpm)
+            )
+        }
     }
 
     private fun startMetronomeForBar() {

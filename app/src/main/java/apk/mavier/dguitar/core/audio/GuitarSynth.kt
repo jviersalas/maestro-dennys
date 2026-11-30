@@ -23,14 +23,19 @@ class GuitarSynth : AudioOutput {
     @Volatile
     private var soundFontProgram: Int = 0
 
+    @Volatile
+    private var percussionFont: Sf2SoundFont? = null
+
     private companion object {
         const val SAMPLE_RATE = 44100
         const val MAX_VOICES = 8
         const val BASS_MAX_VOICES = 4
+        const val DRUM_MAX_VOICES = 16
         const val CHUNK = 512
         const val MASTER_GAIN = 0.22f
         const val BASS_MASTER_GAIN = 0.15f
         const val BASS_LOWPASS_ALPHA = 0.10f
+        const val DRUM_GAIN = 0.65f
         const val SF2_VELOCITY = 100
     }
 
@@ -41,6 +46,9 @@ class GuitarSynth : AudioOutput {
     private var running = false
 
     private val voices = CopyOnWriteArrayList<PlayableVoice>()
+    private val percussionVoices = CopyOnWriteArrayList<PlayableVoice>()
+    private val percussionLock = Any()
+    private val pendingPercussion = ArrayList<PendingPercussion>()
 
     @Synchronized
     override fun start() {
@@ -108,6 +116,7 @@ class GuitarSynth : AudioOutput {
         } catch (_: InterruptedException) {
         }
         voices.clear()
+        clearPercussion()
         try {
             track?.pause()
             track?.flush()
@@ -151,10 +160,35 @@ class GuitarSynth : AudioOutput {
     /** Stops every currently ringing note without stopping the audio engine. */
     override fun silence() {
         voices.clear()
+        clearPercussion()
     }
 
     override fun loadSoundFont(font: Sf2SoundFont?) {
         setSoundFont(font)
+    }
+
+    override fun loadPercussionFont(font: Sf2SoundFont?) {
+        percussionFont = font
+        clearPercussion()
+    }
+
+    override fun playPercussion(note: Int, velocity: Int, delayMs: Long) {
+        if (!running) return
+        val frames = ((delayMs.coerceAtLeast(0L) * SAMPLE_RATE) / 1000L).toInt()
+        synchronized(percussionLock) {
+            pendingPercussion.add(
+                PendingPercussion(
+                    framesUntil = frames,
+                    note = note,
+                    velocity = velocity.coerceIn(0, 127)
+                )
+            )
+        }
+    }
+
+    override fun clearPercussion() {
+        synchronized(percussionLock) { pendingPercussion.clear() }
+        percussionVoices.clear()
     }
 
     private fun trimVoices(maxSize: Int) {
@@ -162,6 +196,53 @@ class GuitarSynth : AudioOutput {
             val oldest = voices.minByOrNull { it.ageSamples } ?: break
             voices.remove(oldest)
         }
+    }
+
+    private fun trimPercussionVoices(maxSize: Int) {
+        while (percussionVoices.size > maxSize) {
+            val oldest = percussionVoices.minByOrNull { it.ageSamples } ?: break
+            percussionVoices.remove(oldest)
+        }
+    }
+
+    private fun triggerPendingPercussion() {
+        synchronized(percussionLock) {
+            if (pendingPercussion.isEmpty()) return
+            val iterator = pendingPercussion.iterator()
+            while (iterator.hasNext()) {
+                val hit = iterator.next()
+                if (hit.framesUntil <= 0) {
+                    iterator.remove()
+                    spawnPercussion(hit.note, hit.velocity)
+                } else {
+                    hit.framesUntil--
+                }
+            }
+        }
+    }
+
+    private fun spawnPercussion(note: Int, velocity: Int) {
+        val font = percussionFont
+        if (font != null) {
+            val zones = font.percussionZones(note, velocity)
+            if (zones.isNotEmpty()) {
+                zones.forEach { zone ->
+                    trimPercussionVoices(DRUM_MAX_VOICES - 1)
+                    percussionVoices.add(
+                        Sf2Voice(
+                            zone = zone,
+                            midi = note,
+                            outputRate = SAMPLE_RATE,
+                            velocity = velocity,
+                            transpose = false
+                        )
+                    )
+                }
+                return
+            }
+        }
+        trimPercussionVoices(DRUM_MAX_VOICES - 1)
+        percussionVoices.add(SyntheticDrumVoice(note, velocity, SAMPLE_RATE))
     }
 
     private fun frequency(midi: Int): Double = 440.0 * 2.0.pow((midi - 69) / 12.0)
@@ -175,11 +256,13 @@ class GuitarSynth : AudioOutput {
             val isBass = bassMode
             val hasSoundFont = soundFont != null
             for (i in 0 until CHUNK) {
-                var mix = 0f
+                triggerPendingPercussion()
+
+                var strings = 0f
                 var index = 0
                 while (index < voices.size) {
                     val voice = voices[index]
-                    mix += voice.next()
+                    strings += voice.next()
                     if (voice.finished) {
                         voices.removeAt(index)
                     } else {
@@ -187,10 +270,24 @@ class GuitarSynth : AudioOutput {
                     }
                 }
                 if (isBass && !hasSoundFont) {
-                    bassFilter += (mix - bassFilter) * BASS_LOWPASS_ALPHA
-                    mix = bassFilter
+                    bassFilter += (strings - bassFilter) * BASS_LOWPASS_ALPHA
+                    strings = bassFilter
                 }
-                mix *= if (isBass) BASS_MASTER_GAIN else MASTER_GAIN
+                strings *= if (isBass) BASS_MASTER_GAIN else MASTER_GAIN
+
+                var drums = 0f
+                var drumIndex = 0
+                while (drumIndex < percussionVoices.size) {
+                    val voice = percussionVoices[drumIndex]
+                    drums += voice.next()
+                    if (voice.finished) {
+                        percussionVoices.removeAt(drumIndex)
+                    } else {
+                        drumIndex++
+                    }
+                }
+
+                var mix = strings + drums * DRUM_GAIN
                 mix /= (1f + abs(mix))
                 buffer[i] = (mix.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
             }
@@ -201,6 +298,12 @@ class GuitarSynth : AudioOutput {
             }
         }
     }
+
+    private class PendingPercussion(
+        var framesUntil: Int,
+        val note: Int,
+        val velocity: Int
+    )
 
     private class Voice(
         frequency: Double,

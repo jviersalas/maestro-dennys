@@ -7,10 +7,19 @@ class Sf2Voice(
     private val zone: Sf2Zone,
     midi: Int,
     private val outputRate: Int = 44100,
-    velocity: Int = 100
+    velocity: Int = 100,
+    transpose: Boolean = true,
+    autoReleaseSeconds: Double = AUTO_RELEASE_SECONDS,
+    maxAgeSeconds: Double = MAX_AGE_SECONDS
 ) : PlayableVoice {
 
-    private val ratio = zone.playbackRatio(midi, outputRate)
+    private val ratio = if (transpose) {
+        zone.playbackRatio(midi, outputRate)
+    } else {
+        // Drum samples are one-shots mapped by key: playing them at their
+        // natural rate avoids transposing a kick into a tom.
+        zone.sample.sampleRate.toDouble() / outputRate
+    }
     private val attackSamples = samplesFor(zone.attackTc)
     private val holdSamples = samplesFor(zone.holdTc)
     private val decaySamples = samplesFor(zone.decayTc)
@@ -18,8 +27,8 @@ class Sf2Voice(
     private val sustainLevel = centibelsToGain(zone.sustainCb)
     private val gain = centibelsToGain(zone.attenuationCb) *
         (velocity.coerceIn(0, 127) / 127f)
-    private val autoReleaseSamples = (outputRate * AUTO_RELEASE_SECONDS).toLong()
-    private val maxAgeSamples = (outputRate * MAX_AGE_SECONDS).toLong()
+    private val autoReleaseSamples = (outputRate * autoReleaseSeconds).toLong()
+    private val maxAgeSamples = (outputRate * maxAgeSeconds).toLong()
 
     private var cursor = zone.start.toDouble()
     private var stage = Stage.ATTACK

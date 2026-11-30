@@ -40,6 +40,12 @@ class AudioSessionTest {
         override fun loadSoundFont(font: Sf2SoundFont?) {
             this.font = font
         }
+
+        override fun loadPercussionFont(font: Sf2SoundFont?) = Unit
+
+        override fun playPercussion(note: Int, velocity: Int, delayMs: Long) = Unit
+
+        override fun clearPercussion() = Unit
     }
 
     private class FakeSettings(

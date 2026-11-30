@@ -4,6 +4,7 @@ import apk.mavier.dguitar.core.audio.Sf2Sample
 import apk.mavier.dguitar.core.audio.Sf2SoundFont
 import apk.mavier.dguitar.core.audio.Sf2Voice
 import apk.mavier.dguitar.core.audio.Sf2Zone
+import apk.mavier.dguitar.core.audio.SyntheticDrumVoice
 import apk.mavier.dguitar.data.preferences.SoundProfileCodec
 import apk.mavier.dguitar.domain.model.SoundProfile
 import org.junit.Assert.assertEquals
@@ -44,6 +45,56 @@ class Sf2Test {
             assertTrue("$name sin presets", font.presets.isNotEmpty())
             assertTrue("$name sin zonas", font.zonesFor(midi, 100).isNotEmpty())
         }
+    }
+
+    @Test
+    fun parsesBundledDrumSoundFont() {
+        val font = Sf2SoundFont.parse(requireFile("tama_rock_star.sf2").readBytes())
+
+        assertTrue(font.hasPercussion())
+        val preset = font.percussionPreset()
+        assertEquals(128, preset?.bank)
+        assertEquals(0, preset?.program)
+        for (note in listOf(36, 38, 42, 46, 49, 51)) {
+            assertTrue(
+                "Sin zona de batería para MIDI $note",
+                font.percussionZones(note, 100).isNotEmpty()
+            )
+        }
+    }
+
+    @Test
+    fun drumVoicePlaysWithoutTransposingTheSample() {
+        val font = Sf2SoundFont.parse(requireFile("tama_rock_star.sf2").readBytes())
+        val zone = font.percussionZones(36, 100).first()
+        val voice = Sf2Voice(zone, 36, transpose = false)
+
+        var peak = 0f
+        var samples = 0
+        while (!voice.finished && samples < 44_100) {
+            peak = maxOf(peak, abs(voice.next()))
+            samples++
+        }
+
+        assertTrue(samples > 100)
+        assertTrue(peak > 0.001f)
+    }
+
+    @Test
+    fun syntheticDrumFallbackProducesAudibleSignal() {
+        var totalPeak = 0f
+        for (note in listOf(36, 38, 42, 46, 49)) {
+            val voice = SyntheticDrumVoice(note, 100)
+            var peak = 0f
+            var samples = 0
+            while (!voice.finished && samples < 44_100) {
+                peak = maxOf(peak, abs(voice.next()))
+                samples++
+            }
+            assertTrue("La batería sintética $note no suena", peak > 0.001f)
+            totalPeak = maxOf(totalPeak, peak)
+        }
+        assertTrue(totalPeak > 0.01f)
     }
 
     @Test

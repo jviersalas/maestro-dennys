@@ -40,6 +40,8 @@ internal object PreferenceKeys {
     const val IMPROV_DEGREES = "improv_degrees"
     const val IMPROV_COLORS = "improv_colors"
     const val IMPROV_METRONOME = "improv_metronome"
+    const val IMPROV_DRUM_PATTERN = "improv_drum_pattern"
+    const val IMPROV_DRUMS_ENABLED = "improv_drums_enabled"
 
     const val SONGBOOK_SONGS = "songbook_songs"
     const val SONGBOOK_HEY_JUDE_SEEDED = "songbook_hey_jude_seeded"

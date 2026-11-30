@@ -41,6 +41,10 @@
   metrónomo con acento, capas independientes de escala/acorde/colores/grados,
   tónica y escala configurables, y la posibilidad de tocar el mástil para
   escuchar cada nota, también en guitarra.
+- **Batería pop/rock**: patrones de batería con el SF2 **Tama Rock Star**
+  sincronizados con la improvisación, botón de activación rápida, selector de
+  patrón y opción **Sin batería**. Incluye un sintetizador de percusión de
+  respaldo si el kit no carga.
 - **Progresiones guiadas**: catálogo de **133 progresiones** por estilo (rock,
   pop, blues, jazz, funk/soul, metal y flamenco/latino) con escala sugerida,
   transposición instantánea a cualquier tonalidad, botón **Practicar** y opción
@@ -54,8 +58,8 @@
   calidad (diatónica, mayor o menor) manteniendo pulsado.
 - **Rendimiento**: el mástil cachea geometría, voicings y modelo de dibujo para
   no recalcular por frame; la improvisación reutiliza su línea de tiempo.
-- **Release optimizado**: R8 activo; el APK de release pesa ~7.1 MB frente a
-  ~13 MB del debug.
+- **Release optimizado**: R8 activo; el APK de release pesa ~12.4 MB frente a
+  ~19.4 MB del debug (incluye los tres SF2).
 - **Calidad**: tests unitarios del dominio y GitHub Actions para tests, lint y
   build.
 - **Textos centralizados** en `strings.xml`, listos para futuras traducciones.
@@ -70,13 +74,14 @@
 | **Afinaciones** | Estándar, Drop D, medio tono abajo, DADGAD, Open G, Open E |
 | **Escalas** | 51 escalas y modos |
 | **Acordes** | 24 tipos de acorde |
-| **Improvisación** | 40–220 BPM · progresiones guardadas · metrónomo |
+| **Improvisación** | 40–220 BPM · progresiones guardadas · metrónomo · batería pop/rock |
 | **Progresiones guiadas** | 133 progresiones por estilo · loop · transposición libre |
 | **Cancionero** | Canciones con partes, bloques de acordes y reproducción |
-| **Sonido** | 2 SF2 incluidos (guitarra/bajo) + importación |
+| **Batería** | 8 patrones pop/rock · SF2 Tama Rock Star · respaldo sintetizado |
+| **Sonido** | 3 SF2 incluidos (guitarra, bajo y batería) + importación |
 | **Tests** | Dominio, audio, geometría del mástil y playback |
 | **CI** | GitHub Actions (tests + lint + build) |
-| **Release** | R8 activo (~7.1 MB) |
+| **Release** | R8 activo (~12.4 MB) |
 | **Idioma** | Español |
 
 ## Contenido
@@ -242,6 +247,11 @@ Un laboratorio para crear progresiones por secciones y practicar sobre ellas:
 - **Secciones y acordes** propios (tónica + calidad), con compases por acorde.
 - **Tempo ajustable** entre **40 y 220 BPM**, recordado por instrumento.
 - **Metrónomo** con acento en el primer tiempo.
+- **Batería pop/rock**: 8 patrones (pop, pop rock, rock, balada y medio tiempo)
+  que siguen el compás de la progresión. Se activan con el botón de batería de
+  la barra superior o desde **Opciones → Batería**, e incluyen **Sin batería**.
+  Al activarla, el clic del metrónomo se silencia automáticamente; se puede
+  volver a encender manualmente.
 - Por cada acorde:
   - **Nota principal:** toca solo la nota más grave (la raíz del acorde).
   - **Arreglo:** toca las notas del acorde en arpegio (por defecto).
@@ -271,12 +281,19 @@ SF2, selecciona la zona por nota, aplica transposición, loop y envolventes, y
 mezcla las voces en el mismo `AudioTrack` de la app. Si el SF2 no carga, el
 sonido cae automáticamente al sintetizador.
 
+La batería usa un **SF2 de percusión independiente** en el banco 128 de General
+MIDI. Sus golpes se programan en el reloj de audio (no en el `Handler`) para que
+las semicorcheas mantengan una separación estable. Si el kit no carga, suena un
+**sintetizador de percusión** de respaldo.
+
 - **Incluidos**:
   - `Guitar Acoustic` (guitarra acústica, dominio público).
   - `Bass YR` (bajo eléctrico).
+  - `Tama Rock Star` (batería, banco 128; se usa en Improvisación).
 - **Selector**: Ajustes → **Sonido**, con el sintético, los SF2 incluidos para
   el instrumento actual y los SF2 importados. También está disponible en
-  **Cancionero → Opciones → Sonido**.
+  **Cancionero → Opciones → Sonido**. La batería no aparece en ese selector:
+  Improvisación carga siempre el kit incluido.
 - **Importación**: desde el mismo diálogo se puede cargar cualquier `.sf2` del
   dispositivo; se copia a la carpeta privada de la app y queda disponible para
   las próximas sesiones.
@@ -322,6 +339,7 @@ El proyecto incluye tests JVM para la lógica que no depende de Android:
 - posiciones, secuencias y patrones CAGED,
 - círculo armónico y codecs de preferencias,
 - improvisación, línea de tiempo, playback y reproductor de secuencias,
+- patrones de batería pop/rock, offsets por tempo y voz sintética de percusión,
 - cancionero, pasos de canción, playback y codec `.MDennys`,
 - geometría del mástil, voicings y detección de cejillas,
 - analizador de tono (YIN), afinador y resolución de cuerda.
@@ -382,7 +400,7 @@ Para una build de distribución:
 ```
 
 El APK release se genera como `maestro-dennys.apk`, con **R8** y reducción de
-recursos activos (~7.1 MB). El `debug` no se minifica y pesa más (~13 MB); es
+recursos activos (~12.4 MB). El `debug` no se minifica y pesa más (~19.4 MB); es
 normal.
 
 > El archivo `keystore.properties` y los `.jks` **no** se versionan. La firma de
@@ -396,10 +414,10 @@ normal.
 
 ```
 app/src/main/java/apk/mavier/dguitar/
-├── core/audio/          Síntesis (Karplus–Strong), sampler SF2 y análisis de tono (YIN)
+├── core/audio/          Síntesis (Karplus–Strong), sampler SF2, percusión y análisis de tono (YIN)
 ├── domain/
 │   ├── model/           Música, escalas, acordes, CAGED, armonización,
-│   │                    voicings, timeline, afinador
+│   │                    voicings, timeline, patrones de batería, afinador
 │   ├── repository/      Contratos de datos
 │   └── usecase/         Casos de uso (círculo armónico, improvisación)
 ├── data/

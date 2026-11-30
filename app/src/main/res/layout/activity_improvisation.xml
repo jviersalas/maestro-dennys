@@ -38,10 +38,9 @@
                 android:textSize="28sp" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="210dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:layout_weight="1"
                 android:orientation="vertical">
 
                 <TextView
@@ -72,6 +71,18 @@
                 android:layout_height="60dp"
                 android:layout_marginStart="8dp"
                 android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/drumsButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_icon_button"
+                android:contentDescription="@string/drums_enable"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_drums"
+                app:tint="@color/icon_tint" />
 
             <ImageButton
                 android:id="@+id/optionsButton"

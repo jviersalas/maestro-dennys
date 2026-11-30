@@ -81,6 +81,10 @@
     <string name="improv_options_more_scales">Más escalas</string>
     <string name="improv_options_layers">Capas</string>
     <string name="improv_options_strings">Cuerdas</string>
+    <string name="improv_options_drums">Batería</string>
+    <string name="drums_off">Sin batería</string>
+    <string name="drums_enable">Activar batería</string>
+    <string name="drums_disable">Desactivar batería</string>
     <string name="improv_options_progression">Progresión</string>
     <string name="improv_options_edit">Editar progresión</string>
     <string name="improv_options_guided">Guiadas</string>

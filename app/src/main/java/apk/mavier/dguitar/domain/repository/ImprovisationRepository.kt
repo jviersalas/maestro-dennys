@@ -24,4 +24,8 @@ interface ImprovisationRepository {
     fun saveShowColors(show: Boolean)
     fun loadMetronome(): Boolean
     fun saveMetronome(enabled: Boolean)
+    fun loadDrumPattern(): String?
+    fun saveDrumPattern(id: String?)
+    fun loadDrumsEnabled(): Boolean
+    fun saveDrumsEnabled(enabled: Boolean)
 }

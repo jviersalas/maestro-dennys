@@ -14,4 +14,16 @@ interface AudioOutput {
     fun pluck(stringIndex: Int, midi: Int)
     fun silence()
     fun loadSoundFont(font: Sf2SoundFont?)
+
+    /** Loads an optional percussion-only SoundFont (General MIDI bank 128). */
+    fun loadPercussionFont(font: Sf2SoundFont?)
+
+    /**
+     * Queues a drum stroke. [delayMs] is measured from now and is resolved
+     * inside the audio render loop, so sixteenth notes keep a tight spacing.
+     */
+    fun playPercussion(note: Int, velocity: Int, delayMs: Long)
+
+    /** Drops queued strokes and stops ringing drum voices. */
+    fun clearPercussion()
 }
