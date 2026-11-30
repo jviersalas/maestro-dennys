@@ -391,7 +391,9 @@ class FretboardView @JvmOverloads constructor(
         val model = currentRenderModel()
         val chordVoicing = currentVoicing()
         val selectedMode = stringSelection != null &&
-            (config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE)
+            (config.mode == ViewMode.CHORD ||
+                config.mode == ViewMode.SCALE ||
+                config.mode == ViewMode.IMPROV)
         val selectedVoicings = if (selectedMode) visibleStringVoicings() else emptyList()
         val selectedFormation = if (selectedMode) {
             selectedVoicings.flatMap { voicing ->
@@ -1251,7 +1253,7 @@ class FretboardView @JvmOverloads constructor(
             val baseline = y - (openTextPaint.descent() + openTextPaint.ascent()) / 2f
             canvas.drawText(strings[stringIndex].name(config.useFlats), cx, baseline, openTextPaint)
 
-            if (activeOpen && config.showDegrees) {
+            if (selectedString && activeOpen && config.showDegrees) {
                 val activeChord = config.improvActive
                 val role = activeChord?.roleLabel(openPitchClass)
                 if (activeChord != null && role != null) {
@@ -1265,7 +1267,7 @@ class FretboardView @JvmOverloads constructor(
                         improvRolePaint
                     )
                 }
-            } else if (improvScaleOpen && config.showDegrees) {
+            } else if (selectedString && improvScaleOpen && config.showDegrees) {
                 drawScaleDegreeBadge(canvas, cx, y, noteRadius * 0.9f, config, degree)
             }
 
@@ -1304,7 +1306,8 @@ class FretboardView @JvmOverloads constructor(
             if (selectedString && config.mode == ViewMode.SCALE && degree > 0) {
                 drawScaleDegreeBadge(canvas, cx, y, noteRadius * 0.9f, config, degree)
             }
-            if (openPitchClass == config.rootPc &&
+            if (selectedString &&
+                openPitchClass == config.rootPc &&
                 config.mode != ViewMode.CHORD &&
                 (config.mode != ViewMode.IMPROV || improvScaleOpen)
             ) {
@@ -1348,7 +1351,10 @@ class FretboardView @JvmOverloads constructor(
     }
 
     private fun playNote(stringIndex: Int, fret: Int) {
-        val selection = if (config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE) {
+        val selection = if (config.mode == ViewMode.CHORD ||
+            config.mode == ViewMode.SCALE ||
+            config.mode == ViewMode.IMPROV
+        ) {
             stringSelection
         } else {
             null

@@ -250,6 +250,13 @@ Un laboratorio para crear progresiones por secciones y practicar sobre ellas:
   mostrar u ocultar por separado.
 - **Tónica y escala** de improvisación configurables; la tónica puede seguir
   automáticamente al primer acorde de la progresión.
+- **Acordes recomendados** según la escala y la tónica: diatónicos en escalas de
+  7 notas, compatibles en pentatónicas y **I7–IV7–V7** en blues. Toca uno para
+  añadirlo a la sección.
+- **Panel de opciones tipo selector** con vista previa, tónica en cuadrícula,
+  escalas, capas, cuerdas, progresión y acordes sugeridos en el mismo lugar.
+- **Filtro de cuerdas** en el mástil: elige 2 o 3; las demás se atenúan y solo
+  se muestran las notas de las cuerdas seleccionadas.
 - **Toca el mástil** para escuchar la nota, tanto en guitarra como en bajo.
 - El mástil resalta el acorde actual y el siguiente mientras suena la progresión,
   con barra de progreso por compás.
