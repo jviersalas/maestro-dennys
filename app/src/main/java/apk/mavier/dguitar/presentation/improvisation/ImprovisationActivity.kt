@@ -118,6 +118,7 @@ class ImprovisationActivity : AppCompatActivity() {
     private var libraryDialogBinding: DialogImprovLibraryBinding? = null
     private lateinit var guidedController: GuidedProgressionsDialogController
     private var pendingGuidedAutoPlay = false
+    private var loopPlayback = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -219,8 +220,15 @@ class ImprovisationActivity : AppCompatActivity() {
             }
 
             override fun onFinished() {
-                playing = false
-                returnToStart()
+                if (loopPlayback) {
+                    activeBar = if (bars().isEmpty()) -1 else 0
+                    playing = true
+                    renderAll()
+                    startPlayback()
+                } else {
+                    playing = false
+                    returnToStart()
+                }
             }
         }
 
@@ -233,6 +241,10 @@ class ImprovisationActivity : AppCompatActivity() {
         binding.guidedButton.contentDescription =
             getString(R.string.guided_progressions_description)
         binding.guidedButton.setOnClickListener { guidedController.show() }
+        binding.loopButton.setOnClickListener {
+            loopPlayback = !loopPlayback
+            renderGuitarControls()
+        }
         binding.degreesButton.setOnClickListener {
             showDegrees = !showDegrees
             viewModel.setShowDegrees(showDegrees)
@@ -254,8 +266,8 @@ class ImprovisationActivity : AppCompatActivity() {
             useCase = guidedProgressionUseCase,
             keyProvider = { scaleRootPc },
             useFlatsProvider = { useFlats },
-            onPractice = { guided, keyRootPc ->
-                applyGuidedProgression(guided, keyRootPc, autoPlay = true)
+            onPractice = { guided, keyRootPc, loop ->
+                applyGuidedProgression(guided, keyRootPc, autoPlay = true, loop = loop)
             }
         )
 
@@ -266,7 +278,8 @@ class ImprovisationActivity : AppCompatActivity() {
             applyGuidedProgression(
                 guided,
                 guidedKey,
-                autoPlay = intent.getBooleanExtra(EXTRA_GUIDED_PLAY, true)
+                autoPlay = intent.getBooleanExtra(EXTRA_GUIDED_PLAY, true),
+                loop = intent.getBooleanExtra(EXTRA_GUIDED_LOOP, false)
             )
         } else {
             renderAll()
@@ -397,6 +410,9 @@ class ImprovisationActivity : AppCompatActivity() {
         binding.showChordButton.isSelected = showChord
         binding.showChordButton.contentDescription =
             if (showChord) "Ocultar notas del acorde" else "Mostrar notas del acorde"
+        binding.loopButton.isSelected = loopPlayback
+        binding.loopButton.contentDescription =
+            if (loopPlayback) "Desactivar repetición" else "Activar repetición"
         binding.colorsButton.isSelected = showColors
         binding.colorsButton.contentDescription =
             if (showColors) "Quitar colores de la escala" else "Mostrar colores de la escala"
@@ -555,9 +571,11 @@ class ImprovisationActivity : AppCompatActivity() {
     private fun applyGuidedProgression(
         guided: GuidedProgression,
         keyRootPc: Int,
-        autoPlay: Boolean
+        autoPlay: Boolean,
+        loop: Boolean = false
     ) {
         stopPlayback()
+        loopPlayback = loop
         saveSections()
         val built = guidedProgressionUseCase.buildProgression(guided, keyRootPc, useFlats)
         val existing = progressions.indexOfFirst { it.id == built.id }
@@ -1378,6 +1396,7 @@ class ImprovisationActivity : AppCompatActivity() {
         const val EXTRA_GUIDED_ID = "extra_guided_id"
         const val EXTRA_GUIDED_KEY = "extra_guided_key"
         const val EXTRA_GUIDED_PLAY = "extra_guided_play"
+        const val EXTRA_GUIDED_LOOP = "extra_guided_loop"
 
         private const val DEFAULT_BPM = 80
         private const val MIN_BPM = 40

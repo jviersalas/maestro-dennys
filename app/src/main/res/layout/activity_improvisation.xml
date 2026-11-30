@@ -227,6 +227,14 @@
                 android:text="@string/guided_progressions" />
 
             <TextView
+                android:id="@+id/loopButton"
+                style="@style/ChipButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:text="@string/loop" />
+
+            <TextView
                 android:id="@+id/scaleRootButton"
                 style="@style/ChipButton"
                 android:layout_width="wrap_content"

@@ -27,6 +27,8 @@ import apk.mavier.dguitar.domain.model.FretboardConfig
 import apk.mavier.dguitar.domain.model.HarmonicCircle
 import apk.mavier.dguitar.domain.model.ImprovChord
 import apk.mavier.dguitar.domain.model.Improvisation
+import apk.mavier.dguitar.domain.model.SelectedStringChordFinder
+import apk.mavier.dguitar.domain.model.StringChordVoicing
 import apk.mavier.dguitar.presentation.theme.NoteColorProvider
 import apk.mavier.dguitar.domain.model.Pitch
 import apk.mavier.dguitar.domain.model.ViewMode
@@ -55,8 +57,23 @@ class FretboardView @JvmOverloads constructor(
             voicingConfig = null
             improvLines = emptyList()
             improvLinesConfig = null
+            clearStringVoicingCache()
             ensureGeometry()
             updateChordPulse()
+            invalidate()
+        }
+
+    /**
+     * Strings selected in the chord module. Null means the normal full-neck
+     * chord view. When set, only these strings are bright and only their
+     * voicings are drawn.
+     */
+    var stringSelection: Set<Int>? = null
+        set(value) {
+            field = value
+            playedString = -1
+            playedFret = -1
+            clearStringVoicingCache()
             invalidate()
         }
 
@@ -200,6 +217,9 @@ class FretboardView @JvmOverloads constructor(
     private var voicingBucket = Int.MIN_VALUE
     private var improvLines: List<List<VoicingKey>> = emptyList()
     private var improvLinesConfig: FretboardConfig? = null
+    private var stringVoicingsCache: List<StringChordVoicing> = emptyList()
+    private var stringVoicingsConfig: FretboardConfig? = null
+    private var stringVoicingsSelection: Set<Int>? = null
 
     private var downX = 0f
     private var downY = 0f
@@ -283,6 +303,53 @@ class FretboardView @JvmOverloads constructor(
         return computed
     }
 
+    private fun clearStringVoicingCache() {
+        stringVoicingsCache = emptyList()
+        stringVoicingsConfig = null
+        stringVoicingsSelection = null
+    }
+
+    private fun allStringVoicings(): List<StringChordVoicing> {
+        val selection = stringSelection ?: return emptyList()
+        if (config.mode != ViewMode.CHORD) return emptyList()
+
+        val cached = stringVoicingsCache
+        if (stringVoicingsConfig === config &&
+            stringVoicingsSelection == selection
+        ) {
+            return cached
+        }
+
+        val computed = SelectedStringChordFinder.voicings(
+            tuning = config.tuning,
+            rootPc = config.rootPc,
+            quality = config.chord,
+            activeStrings = selection,
+            maxFret = FRET_COUNT
+        )
+        stringVoicingsCache = computed
+        stringVoicingsConfig = config
+        stringVoicingsSelection = selection
+        return computed
+    }
+
+    private fun visibleStringVoicings(): List<StringChordVoicing> {
+        val all = allStringVoicings()
+        if (all.isEmpty()) return emptyList()
+        ensureGeometry()
+        if (width <= 0 || fretWidth <= 0f) return all
+
+        val contentLeft = scrollX / fretWidth
+        val contentRight = contentLeft + (width - boardStartX) / fretWidth
+        val start = (contentLeft - 1f).coerceAtLeast(0f)
+        val end = contentRight + 1f
+        return all.filter { voicing ->
+            val low = voicing.frets.values.minOrNull() ?: 0
+            val high = voicing.frets.values.maxOrNull() ?: 0
+            low >= start - 1f && high <= end + 1f
+        }
+    }
+
     private fun currentImprovLines(): List<List<VoicingKey>> {
         if (improvLinesConfig === config) return improvLines
 
@@ -323,6 +390,18 @@ class FretboardView @JvmOverloads constructor(
 
         val model = currentRenderModel()
         val chordVoicing = currentVoicing()
+        val selectedMode = stringSelection != null &&
+            (config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE)
+        val selectedVoicings = if (selectedMode) visibleStringVoicings() else emptyList()
+        val selectedFormation = if (selectedMode) {
+            selectedVoicings.flatMap { voicing ->
+                voicing.frets.map { (stringIndex, fret) ->
+                    VoicingKey(stringIndex, fret)
+                }
+            }.toSet()
+        } else {
+            emptySet()
+        }
         val topY = stringYs.first()
         val bottomY = stringYs.last()
         val boardTop = topY - noteRadius - dp(8f)
@@ -347,8 +426,14 @@ class FretboardView @JvmOverloads constructor(
 
         for (i in stringYs.indices) {
             stringPaint.strokeWidth = stringThickness(i)
+            stringPaint.alpha = if (selectedMode && stringSelection?.contains(i) != true) {
+                55
+            } else {
+                255
+            }
             canvas.drawLine(boardStartX, stringYs[i], width.toFloat(), stringYs[i], stringPaint)
         }
+        stringPaint.alpha = 255
 
         if (playedString in stringYs.indices) {
             stringGlowPaint.strokeWidth = stringThickness(playedString) + dp(3.5f)
@@ -362,9 +447,18 @@ class FretboardView @JvmOverloads constructor(
             )
         }
 
-        drawChordBarres(canvas, chordVoicing)
+        if (selectedMode) {
+            drawSelectedVoicingBarres(canvas, selectedVoicings)
+        } else {
+            drawChordBarres(canvas, chordVoicing)
+        }
         drawImprovLine(canvas)
-        drawNotes(canvas, chordVoicing.positions, model)
+        drawNotes(
+            canvas,
+            if (selectedMode) selectedFormation else chordVoicing.positions,
+            model,
+            if (selectedMode) stringSelection else null
+        )
 
         for (fret in 1..FRET_COUNT) {
             val x = cellCenterX(fret)
@@ -376,7 +470,7 @@ class FretboardView @JvmOverloads constructor(
 
         canvas.restore()
 
-        drawGutter(canvas, model, chordVoicing)
+        drawGutter(canvas, model, chordVoicing, selectedMode)
     }
 
     private fun drawInlays(canvas: Canvas) {
@@ -414,6 +508,11 @@ class FretboardView @JvmOverloads constructor(
 
     private fun patternSegments(): List<PatternSegment> {
         if (config.mode == ViewMode.FREE || config.mode == ViewMode.IMPROV) return emptyList()
+        if ((config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE) &&
+            stringSelection != null
+        ) {
+            return emptyList()
+        }
         return PatternSegments.layout(
             occurrences = CagedPatterns.occurrences,
             boardStartX = boardStartX,
@@ -507,6 +606,19 @@ class FretboardView @JvmOverloads constructor(
         } ?: lowest
     }
     fun currentChordFormationPositions(): List<Pair<Int, Int>> {
+        if (config.mode == ViewMode.CHORD && stringSelection != null) {
+            val center = currentCenterFret()
+            val all = allStringVoicings()
+            val visible = visibleStringVoicings()
+            val candidates = if (visible.isNotEmpty()) visible else all
+            val voicing = candidates.minByOrNull { candidate ->
+                val low = candidate.frets.values.minOrNull() ?: 0
+                val high = candidate.frets.values.maxOrNull() ?: 0
+                abs((low + high) / 2f - center)
+            } ?: all.firstOrNull()
+            return voicing?.positionsLowToHigh ?: emptyList()
+        }
+
         val formation = currentVoicing().positions
         return formation
             .sortedByDescending { it.stringIndex }
@@ -757,10 +869,41 @@ class FretboardView @JvmOverloads constructor(
         barrePaint.alpha = 230
         canvas.drawLine(x, top, x, bottom, barrePaint)
     }
+
+    private fun drawSelectedVoicingBarres(
+        canvas: Canvas,
+        voicings: List<StringChordVoicing>
+    ) {
+        if (config.mode != ViewMode.CHORD) return
+
+        for (voicing in voicings) {
+            val fret = voicing.barreFret ?: continue
+            if (fret <= 0) continue
+
+            val x = cellCenterX(fret)
+            if (x < boardStartX - noteRadius || x > width + noteRadius) continue
+
+            var top = Float.MAX_VALUE
+            var bottom = -Float.MAX_VALUE
+            for ((stringIndex, positionFret) in voicing.frets) {
+                if (positionFret != fret) continue
+                val y = stringYs.getOrNull(stringIndex) ?: continue
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+            if (top > bottom) continue
+
+            barrePaint.strokeWidth = noteRadius * 1.9f
+            barrePaint.alpha = 230
+            canvas.drawLine(x, top, x, bottom, barrePaint)
+        }
+    }
+
     private fun drawNotes(
         canvas: Canvas,
         chordFormation: Set<VoicingKey>,
-        model: FretboardRenderModel
+        model: FretboardRenderModel,
+        onlyStrings: Set<Int>? = null
     ) {
         val cfg = config
         val strings = cfg.tuning.strings
@@ -770,6 +913,7 @@ class FretboardView @JvmOverloads constructor(
         val selectedOccurrences = model.selectedOccurrences
 
         for (stringIndex in strings.indices) {
+            if (onlyStrings != null && stringIndex !in onlyStrings) continue
             val y = stringYs[stringIndex]
             for (fret in 1..FRET_COUNT) {
                 val x = cellCenterX(fret)
@@ -882,13 +1026,20 @@ class FretboardView @JvmOverloads constructor(
 
                 val showImprovRoot = cfg.mode == ViewMode.IMPROV &&
                     cfg.improvOverlayScale && cfg.improvShowScale
-                if (pitchClass == cfg.rootPc && (cfg.mode != ViewMode.IMPROV || showImprovRoot)) {
+                val rootRingAllowed = onlyStrings == null || stringIndex in onlyStrings
+                if (rootRingAllowed &&
+                    pitchClass == cfg.rootPc &&
+                    (cfg.mode != ViewMode.IMPROV || showImprovRoot)
+                ) {
                     drawRootRing(canvas, x, y, noteRadius)
                 }
             }
         }
 
-        if (playedFret in 1..FRET_COUNT && playedString in strings.indices) {
+        if (playedFret in 1..FRET_COUNT &&
+            playedString in strings.indices &&
+            (onlyStrings == null || playedString in onlyStrings)
+        ) {
             val x = cellCenterX(playedFret)
             val y = stringYs[playedString]
             glowPaint.color = 0x55FFD54F
@@ -1013,12 +1164,17 @@ class FretboardView @JvmOverloads constructor(
     private fun drawGutter(
         canvas: Canvas,
         model: FretboardRenderModel,
-        chordVoicing: ChordVoicing
+        chordVoicing: ChordVoicing,
+        selectedMode: Boolean
     ) {
         val strings = config.tuning.strings
         if (stringYs.isEmpty()) return
         val cx = gutterWidth * 0.5f
-        val chordFormation = chordVoicing.positions
+        val chordFormation = if (selectedMode) {
+            emptySet<VoicingKey>()
+        } else {
+            chordVoicing.positions
+        }
         val selected = if (config.mode == ViewMode.CHORD) config.chordPattern else config.selectedPattern
         val selectedStart = if (config.mode == ViewMode.CHORD) {
             config.chordPatternStartFret
@@ -1086,6 +1242,12 @@ class FretboardView @JvmOverloads constructor(
             }
             openTextPaint.alpha = if (nextOpen) 115 else 255
             openTextPaint.textSize = noteRadius * 0.82f
+            val selectedString = !selectedMode || stringSelection?.contains(stringIndex) == true
+            if (selectedMode && !selectedString) {
+                openPaint.alpha = 45
+                openTextPaint.color = 0xFF8E88A3.toInt()
+                openTextPaint.alpha = 90
+            }
             val baseline = y - (openTextPaint.descent() + openTextPaint.ascent()) / 2f
             canvas.drawText(strings[stringIndex].name(config.useFlats), cx, baseline, openTextPaint)
 
@@ -1123,11 +1285,23 @@ class FretboardView @JvmOverloads constructor(
                 }
             }
 
-            val openHits = model.hitsFor(openPitchClass)
+            if (selectedMode && !selectedString) {
+                indicatorPaint.color = 0xFF8E88A3.toInt()
+                indicatorPaint.alpha = 255
+                val indicatorBaseline =
+                    y - (indicatorPaint.descent() + indicatorPaint.ascent()) / 2f
+                canvas.drawText("X", dp(9f), indicatorBaseline, indicatorPaint)
+            }
+
+            val openHits = if (selectedString) {
+                model.hitsFor(openPitchClass)
+            } else {
+                emptyList()
+            }
             if (openHits.isNotEmpty()) {
                 drawChordRings(canvas, cx, y, noteRadius * 0.9f, openHits)
             }
-            if (config.mode == ViewMode.SCALE && degree > 0) {
+            if (selectedString && config.mode == ViewMode.SCALE && degree > 0) {
                 drawScaleDegreeBadge(canvas, cx, y, noteRadius * 0.9f, config, degree)
             }
             if (openPitchClass == config.rootPc &&
@@ -1138,7 +1312,9 @@ class FretboardView @JvmOverloads constructor(
             }
         }
 
-        if (playedString in stringYs.indices && playedFret == 0) {
+        val playedSelected = !selectedMode ||
+            stringSelection?.contains(playedString) == true
+        if (playedSelected && playedString in stringYs.indices && playedFret == 0) {
             glowPaint.color = 0x55FFD54F
             canvas.drawCircle(cx, stringYs[playedString], noteRadius + dp(4f), glowPaint)
             highlightPaint.alpha = 255
@@ -1172,6 +1348,12 @@ class FretboardView @JvmOverloads constructor(
     }
 
     private fun playNote(stringIndex: Int, fret: Int) {
+        val selection = if (config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE) {
+            stringSelection
+        } else {
+            null
+        }
+        if (selection != null && stringIndex !in selection) return
         val string = config.tuning.strings.getOrNull(stringIndex) ?: return
         playedString = stringIndex
         playedFret = fret

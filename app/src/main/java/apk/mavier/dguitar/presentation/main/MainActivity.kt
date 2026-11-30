@@ -39,6 +39,7 @@ import apk.mavier.dguitar.domain.usecase.BuildGuidedProgressionUseCase
 import apk.mavier.dguitar.domain.usecase.BuildHarmonicCircleUseCase
 import apk.mavier.dguitar.presentation.common.AudioSession
 import apk.mavier.dguitar.presentation.common.ChordAudition
+import apk.mavier.dguitar.presentation.common.ChordStringSelectionDialog
 import apk.mavier.dguitar.presentation.common.GuidedProgressionsDialogController
 import apk.mavier.dguitar.presentation.common.HandlerScheduler
 import apk.mavier.dguitar.presentation.common.NoteSequencePlayer
@@ -52,7 +53,6 @@ import apk.mavier.dguitar.presentation.common.soundProfileLabel
 import apk.mavier.dguitar.presentation.improvisation.ImprovisationActivity
 import apk.mavier.dguitar.presentation.learning.LearningMenuActivity
 import apk.mavier.dguitar.presentation.theme.ChordColorProvider
-import apk.mavier.dguitar.presentation.tuner.TunerActivity
 import apk.mavier.dguitar.presentation.ui.FretboardView
 import apk.mavier.dguitar.presentation.ui.applySystemBarInsets
 
@@ -66,11 +66,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var guidedProgressionUseCase: BuildGuidedProgressionUseCase
     private lateinit var harmonicCircleController: HarmonicCircleDialogController
     private lateinit var chordGuideController: ChordGuideDialogController
+    private lateinit var chordStringDialog: ChordStringSelectionDialog
     private lateinit var chordPickerDialog: SongChordPickerDialog
     private lateinit var guidedController: GuidedProgressionsDialogController
     private lateinit var soundProfileDialog: SoundProfileDialogController
     private lateinit var importSoundFontLauncher: ActivityResultLauncher<Array<String>>
     private var config = FretboardConfig()
+    private var selectedStrings: Set<Int>? = null
 
     private lateinit var sequencePlayer: NoteSequencePlayer
     private lateinit var strumPlayer: NoteSequencePlayer
@@ -140,16 +142,22 @@ class MainActivity : AppCompatActivity() {
             onPreview = { chord -> playChordPreview(chord) },
             allowBass = false
         )
+        chordStringDialog = ChordStringSelectionDialog(
+            activity = this,
+            tuningProvider = { config.tuning },
+            useFlatsProvider = { config.useFlats }
+        )
         guidedController = GuidedProgressionsDialogController(
             activity = this,
             useCase = guidedProgressionUseCase,
             keyProvider = { config.rootPc },
             useFlatsProvider = { config.useFlats },
-            onPractice = { progression, keyRootPc ->
+            onPractice = { progression, keyRootPc, loop ->
                 startActivity(
                     Intent(this, ImprovisationActivity::class.java).apply {
                         putExtra(ImprovisationActivity.EXTRA_GUIDED_ID, progression.id)
                         putExtra(ImprovisationActivity.EXTRA_GUIDED_KEY, keyRootPc)
+                        putExtra(ImprovisationActivity.EXTRA_GUIDED_LOOP, loop)
                     }
                 )
             }
@@ -235,14 +243,19 @@ class MainActivity : AppCompatActivity() {
         binding.sequenceButton.setOnClickListener { toggleSequence() }
         binding.strumButton.setOnClickListener { strumChord() }
         binding.guideButton.setOnClickListener { chordGuideController.show() }
-        binding.colorsButton.setOnClickListener { toggleColors() }
-        binding.tunerButton.setOnClickListener {
-            val intent = Intent(this, TunerActivity::class.java).apply {
-                putExtra(TunerActivity.EXTRA_TUNING, Tunings.all.indexOf(config.tuning))
-                putExtra(TunerActivity.EXTRA_FLATS, config.useFlats)
+        binding.stringsButton.setOnClickListener {
+            val hintRes = if (config.mode == ViewMode.SCALE) {
+                R.string.chord_strings_scale_hint
+            } else {
+                R.string.chord_strings_hint
             }
-            startActivity(intent)
+            chordStringDialog.show(selectedStrings, hintRes) { selection ->
+                selectedStrings = selection
+                binding.fretboard.stringSelection = selection
+                updateStringsChip()
+            }
         }
+        binding.colorsButton.setOnClickListener { toggleColors() }
         binding.chordsButton.setOnClickListener { openHarmonicCircle() }
         binding.guidedButton.setOnClickListener { guidedController.show() }
         binding.degreesButton.setOnClickListener {
@@ -312,6 +325,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderConfig() {
         audioSession.bassMode = isBass()
         binding.fretboard.config = config
+        binding.fretboard.stringSelection = selectedStrings
 
         binding.rootButton.text = Pitch.name(config.rootPc, config.useFlats)
         binding.rootButton.contentDescription =
@@ -338,11 +352,17 @@ class MainActivity : AppCompatActivity() {
             ViewMode.SCALE ->
                 "Mástil de $instrumentText. Escala ${config.scale.name} en " +
                     Pitch.name(config.rootPc, config.useFlats)
-            ViewMode.CHORD ->
-                "Mástil de $instrumentText. Acorde " +
-                    "${Pitch.name(config.rootPc, config.useFlats)}" +
-                    "${config.chord.symbol} " +
-                    "(${ChordTheory.displayName(config.rootPc, config.chord, config.useFlats)})"
+            ViewMode.CHORD -> buildString {
+                append(
+                    "Mástil de $instrumentText. Acorde " +
+                        "${Pitch.name(config.rootPc, config.useFlats)}" +
+                        "${config.chord.symbol} " +
+                        "(${ChordTheory.displayName(config.rootPc, config.chord, config.useFlats)})"
+                )
+                selectedStrings?.let {
+                    append(" Cuerdas ${selectedStringNames(it)}.")
+                }
+            }
             ViewMode.FREE -> "Mástil de $instrumentText. Modo libre"
             ViewMode.IMPROV -> "Mástil de $instrumentText. Improvisación"
         }
@@ -370,6 +390,15 @@ class MainActivity : AppCompatActivity() {
         binding.guideButton.visibility =
             if (config.mode == ViewMode.CHORD) View.VISIBLE else View.GONE
         binding.guideButton.contentDescription = "Abrir la guía del acorde"
+        binding.stringsButton.visibility =
+            if ((config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE) &&
+                config.tuning.strings.size == 6
+            ) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+        updateStringsChip()
         binding.sequenceButton.visibility = if (scaleMode) View.VISIBLE else View.GONE
         binding.chordsButton.visibility = if (scaleMode) View.VISIBLE else View.GONE
         binding.guidedButton.visibility = if (scaleMode) View.VISIBLE else View.GONE
@@ -400,6 +429,30 @@ class MainActivity : AppCompatActivity() {
         }
         audioSession.refresh()
     }
+
+    private fun updateStringsChip() {
+        val selection = selectedStrings
+        binding.stringsButton.text = if (selection == null) {
+            getString(R.string.chord_strings)
+        } else {
+            getString(R.string.chord_strings_active_chip, selection.size)
+        }
+        binding.stringsButton.contentDescription = if (selection == null) {
+            getString(R.string.chord_strings_description)
+        } else {
+            getString(
+                R.string.chord_strings_selected_description,
+                selectedStringNames(selection)
+            )
+        }
+    }
+
+    private fun selectedStringNames(selection: Set<Int>): String =
+        selection.sortedDescending().joinToString("·") { index ->
+            val string = config.tuning.strings.getOrNull(index) ?: return@joinToString ""
+            val note = Pitch.name(Pitch.pitchClass(string.openMidi), config.useFlats)
+            if (index == 0) note.lowercase() else note
+        }.trim('·')
 
     private fun chordTitleText(): CharSequence {
         val symbol = Pitch.name(config.rootPc, config.useFlats) + config.chord.symbol

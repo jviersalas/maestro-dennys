@@ -41,10 +41,10 @@
   metrónomo con acento, capas independientes de escala/acorde/colores/grados,
   tónica y escala configurables, y la posibilidad de tocar el mástil para
   escuchar cada nota, también en guitarra.
-- **Progresiones guiadas**: catálogo de progresiones por género (pop, rock,
-  jazz, blues, andaluza, menor y clásica) con escala sugerida, transposición
-  instantánea a cualquier tonalidad y botón **Practicar** que abre el mástil con
-  metrónomo y la capa de escala ya configurados.
+- **Progresiones guiadas**: catálogo de **133 progresiones** por estilo (rock,
+  pop, blues, jazz, funk/soul, metal y flamenco/latino) con escala sugerida,
+  transposición instantánea a cualquier tonalidad, botón **Practicar** y opción
+  de **Loop** para repetir la progresión al terminar.
 - **Sonido SF2**: sampler SoundFont 2 propio con dos bancos incluidos
   (guitarra acústica y bajo YR), selector en Ajustes, importación de otros
   `.sf2` y vuelta al sintetizador Karplus–Strong.
@@ -71,7 +71,7 @@
 | **Escalas** | 51 escalas y modos |
 | **Acordes** | 24 tipos de acorde |
 | **Improvisación** | 40–220 BPM · progresiones guardadas · metrónomo |
-| **Progresiones guiadas** | 13 progresiones por género · transposición libre |
+| **Progresiones guiadas** | 133 progresiones por estilo · loop · transposición libre |
 | **Cancionero** | Canciones con partes, bloques de acordes y reproducción |
 | **Sonido** | 2 SF2 incluidos (guitarra/bajo) + importación |
 | **Tests** | Dominio, audio, geometría del mástil y playback |
@@ -103,6 +103,9 @@ y la fórmula de intervalos. Puedes escuchar la escala completa en secuencia,
 subiendo y bajando, y ver las posiciones del patrón CAGED. Al abrir por primera
 vez se parte de la **pentatónica menor**; puedes cambiar de escala, tónica,
 patrón, colores y grados desde la barra superior.
+
+El botón **Cuerdas** permite limitar la vista a 2 o 3 cuerdas: las demás se
+atenúan con una X y solo se muestran las notas de las cuerdas seleccionadas.
 
 Algunas escalas base:
 
@@ -159,6 +162,20 @@ con sonido y lectura en solfeo. Las notas se muestran con su cifra y su nombre
 en pequeño (por ejemplo **G** con **Sol**), tanto en el encabezado como en
 cada opción del selector.
 
+### Cuerdas del acorde
+
+El botón **Cuerdas** permite elegir **2 o 3 cuerdas** para el acorde. El mástil
+principal muestra los voicings solo sobre esas cuerdas y atenúa las demás, sin
+pantallas ni tarjetas aparte. Con **2 cuerdas** se busca la raíz y la tercera;
+con **3** se completa con otra nota del acorde.
+
+- Presets **3 primeras** (e–B–G), **3 graves** (E–A–D) y **D–G–B**; **Quitar**
+  vuelve al acorde completo en todo el mástil.
+- Las posiciones se limitan a una separación máxima de **4 trastes** y se
+  muestran en la ventana visible del mástil; al desplazarlo aparecen las demás.
+- Las cuerdas no usadas quedan atenuadas y marcadas con **X**.
+- Tocar una nota del mástil la reproduce; **Púa** toca el voicing visible.
+
 ---
 
 ## Armonización
@@ -206,8 +223,13 @@ cualquier tonalidad y se puede practicar directamente.
 | i–VI–III–VII · i–iv–v | Menor | Menor natural |
 | Canon I–V–vi–iii–IV–I–IV–V | Clásica | Mayor |
 
-Al tocar **Practicar**, la progresión se carga en el módulo de improvisación con
-el mástil, el metrónomo y la capa de escala activos, lista para sonar.
+El catálogo está agrupado por estilo y se puede filtrar desde los chips de la
+parte superior (**Todas**, **Rock**, **Pop**, **Blues**, **Jazz**, etc.) sin
+tener que recorrer la lista completa. Al tocar **Practicar**, la progresión se
+carga en el módulo de improvisación con el mástil, el metrónomo y la capa de
+escala activos, lista para sonar. La opción **Loop** repite la progresión
+automáticamente; también se puede activar o desactivar desde el chip **Loop**
+durante la práctica.
 
 ---
 

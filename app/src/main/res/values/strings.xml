@@ -128,6 +128,12 @@
     <string name="guided_progressions_placeholder">Tonalidad C · 13 progresiones</string>
     <string name="guided_subtitle_value">Tonalidad %1$s · %2$d progresiones</string>
     <string name="guided_progressions_hint">Elige la tonalidad y toca Practicar: se abre el mástil con metrónomo y la escala sugerida.</string>
+    <string name="guided_loop">Repetir progresión al terminar</string>
+    <string name="guided_loop_description">Activa o desactiva la repetición de la progresión</string>
+    <string name="guided_group_header">%1$s · %2$d progresiones</string>
+    <string name="guided_all_styles">Todas</string>
+    <string name="guided_style_description">Ver progresiones de %1$s</string>
+    <string name="loop">Loop</string>
     <string name="practice">Practicar</string>
     <string name="suggested_scale">Escala sugerida: %1$s</string>
     <string name="bars_count">%1$d compases</string>
@@ -367,4 +373,20 @@
     <string name="song_grid_row_description">Fila %1$d</string>
     <string name="song_grid_cell_add">Añadir acorde al compás %1$d</string>
     <string name="song_grid_cell_description">Acorde %1$s en la fila %2$d. Toca para escuchar.</string>
+    <string name="chord_strings">Cuerdas</string>
+    <string name="chord_strings_active_chip">Cuerdas (%1$d)</string>
+    <string name="chord_strings_description">Seleccionar las cuerdas que se usarán en el mástil</string>
+    <string name="chord_strings_selected_description">Cuerdas %1$s. Toca para cambiar.</string>
+    <string name="chord_strings_title">Cuerdas</string>
+    <string name="chord_strings_hint">Elige 2 o 3 cuerdas. Con 2 se usa la raíz y la tercera.</string>
+    <string name="chord_strings_scale_hint">Elige 2 o 3 cuerdas para ver solo sus notas en la escala.</string>
+    <string name="chord_strings_active_count">%1$d de 6 activas.</string>
+    <string name="chord_strings_string_description">Cuerda %1$d, %2$s, %3$s</string>
+    <string name="chord_strings_active">activa</string>
+    <string name="chord_strings_inactive">inactiva</string>
+    <string name="chord_strings_preset_first">3 primeras</string>
+    <string name="chord_strings_preset_low">3 graves</string>
+    <string name="chord_strings_preset_dgb">D–G–B</string>
+    <string name="chord_strings_apply">Aplicar</string>
+    <string name="chord_strings_clear">Quitar</string>
 </resources>
