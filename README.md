@@ -31,7 +31,8 @@
   **batería propia** y guía de **rasgueo**.
 - **Rasgueos con sonido**: biblioteca de patrones pop, rock, balada, vals,
   6/8, reggae y funk que se sincronizan con la reproducción del cancionero y se
-  pueden practicar en Acordes manteniendo pulsado **Púa**.
+  pueden practicar en Acordes manteniendo pulsado **Púa**. El cancionero incluye
+  un **creador de rasgueos** para guardar patrones propios con vista previa.
 - **Favoritos en progresiones guiadas**: marca con ★ las progresiones que más
   practicas y fíltralas desde el mismo diálogo.
 - **Onboarding una sola vez**: la primera vez eliges guitarra o bajo; después
@@ -87,7 +88,7 @@
 | **Progresiones guiadas** | 133 progresiones por estilo · loop · transposición libre |
 | **Cancionero** | Favoritos, búsqueda, capo/tono, 4/4–3/4–6/8, batería y rasgueo |
 | **Batería** | 11 patrones (4/4, 3/4 y 6/8) · SF2 Tama Rock Star · respaldo sintetizado |
-| **Rasgueos** | 11 patrones · guía animada · strum con sonido |
+| **Rasgueos** | 11 patrones · editor de patrones propios · guía animada y sonido |
 | **Sonido** | 3 SF2 incluidos (guitarra, bajo y batería) + importación |
 | **Tests** | Dominio, audio, geometría del mástil y playback |
 | **CI** | GitHub Actions (tests + lint + build) |
@@ -338,6 +339,12 @@ las semicorcheas mantengan una separación estable. Si el kit no carga, suena un
     compatibles con el compás; se programa por compás y respeta el tempo.
   - **Rasgueo**: activa un patrón (`↓ ↑ ×`) bajo el acorde actual. Las flechas
     se resaltan al ritmo y cada golpe suena con el acorde.
+  - **Creador de rasgueos**: desde el selector de rasgueo, **＋ Crear rasgueo**
+    abre un editor con nombre y una rejilla de pasos que alternan **↓ abajo ·
+    ↑ arriba · × mute · · silencio**. Incluye **Escuchar** para probarlo al tempo
+    de la canción y guarda el patrón para reutilizarlo en cualquier canción del
+    mismo compás. Los patrones propios se marcan como *(personalizado)* y se
+    pueden editar o eliminar desde el mismo selector.
   - **Compartir e importar**: desde **Opciones → Compartir .MDennys** se genera
     un archivo portable con la canción, y el botón **Importar** del cancionero
     carga una o varias canciones desde ese formato. El archivo `.MDennys` es

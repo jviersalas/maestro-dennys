@@ -10,8 +10,6 @@ import apk.mavier.dguitar.domain.model.SongMeter
 import apk.mavier.dguitar.domain.model.SongPart
 import apk.mavier.dguitar.domain.model.SongPartType
 import apk.mavier.dguitar.domain.model.Songbook
-import apk.mavier.dguitar.domain.model.DrumPatterns
-import apk.mavier.dguitar.domain.model.StrumPatterns
 import apk.mavier.dguitar.domain.repository.SongbookRepository
 import org.json.JSONArray
 import org.json.JSONObject
@@ -123,13 +121,9 @@ class SharedPreferencesSongbookRepository(context: Context) : SongbookRepository
                     favorite = objectValue.optBoolean("favorite", false),
                     lastOpenedAt = objectValue.optLong("lastOpenedAt", 0L),
                     drumPatternId = objectValue.optString("drum", "")
-                        .takeIf { pattern ->
-                            DrumPatterns.forMeter(meter).any { it.id == pattern }
-                        },
+                        .takeIf { it.isNotBlank() },
                     strumPatternId = objectValue.optString("strum", "")
-                        .takeIf { pattern ->
-                            StrumPatterns.forMeter(meter).any { it.id == pattern }
-                        }
+                        .takeIf { it.isNotBlank() }
                 )
             )
         }

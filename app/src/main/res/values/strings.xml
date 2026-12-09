@@ -429,6 +429,26 @@
     <string name="song_transpose_original">Tono original (0)</string>
     <string name="song_strum_off">Sin rasgueo</string>
     <string name="strum_practice_started">Rasgueo %1$s · 90 BPM</string>
+
+    <string name="strum_create">＋ Crear rasgueo…</string>
+    <string name="strum_edit">Editar rasgueo…</string>
+    <string name="strum_delete">Eliminar rasgueo…</string>
+    <string name="strum_custom_suffix"> (personalizado)</string>
+    <string name="strum_editor_title_new">Nuevo rasgueo</string>
+    <string name="strum_editor_title_edit">Editar rasgueo</string>
+    <string name="strum_editor_name_hint">Nombre del rasgueo</string>
+    <string name="strum_editor_hint">Toca cada paso para cambiarlo: ↓ abajo · ↑ arriba · × mute · · silencio. Cada paso dura una corchea.</string>
+    <string name="strum_editor_tempo">Se escucha a %1$d BPM</string>
+    <string name="strum_editor_step_description">Paso %1$d: %2$s</string>
+    <string name="strum_editor_empty">Añade al menos un golpe</string>
+    <string name="strum_editor_name_required">Escribe un nombre para el rasgueo</string>
+    <string name="strum_editor_delete_title">Eliminar rasgueo</string>
+    <string name="strum_editor_delete_message">¿Eliminar “%1$s”?</string>
+    <string name="strum_editor_default_name">Mi rasgueo</string>
+    <string name="strum_dir_down">abajo</string>
+    <string name="strum_dir_up">arriba</string>
+    <string name="strum_dir_mute">mute</string>
+    <string name="strum_dir_rest">silencio</string>
     <string name="song_sounding_value">Suena: %1$s</string>
     <string name="song_edit_original_key">Editar acorde (tono original)</string>
 

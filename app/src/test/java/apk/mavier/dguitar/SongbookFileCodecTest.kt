@@ -131,4 +131,26 @@ class SongbookFileCodecTest {
         assertEquals(null, song.strumPatternId)
         assertEquals(1, song.parts.single().bars.size)
     }
+
+    @Test
+    fun customStrumIdsSurviveTheRoundTrip() {
+        val song = Song(
+            id = "custom-strum",
+            title = "Rasgueo propio",
+            meter = SongMeter.FOUR_FOUR,
+            strumPatternId = "custom-1234",
+            parts = listOf(
+                SongPart(
+                    name = "Verso",
+                    bars = listOf(SongBar(listOf(SongChord(0, Chords.MAJOR))))
+                )
+            )
+        )
+
+        val result = SongbookFileCodec.decode(
+            SongbookFileCodec.encode(listOf(song))
+        ).single()
+
+        assertEquals("custom-1234", result.strumPatternId)
+    }
 }

@@ -1,13 +1,11 @@
 package apk.mavier.dguitar.data.format
 
-import apk.mavier.dguitar.domain.model.DrumPatterns
 import apk.mavier.dguitar.domain.model.Song
 import apk.mavier.dguitar.domain.model.SongBar
 import apk.mavier.dguitar.domain.model.SongMeter
 import apk.mavier.dguitar.domain.model.SongPart
 import apk.mavier.dguitar.domain.model.SongPartType
 import apk.mavier.dguitar.domain.model.Songbook
-import apk.mavier.dguitar.domain.model.StrumPatterns
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -131,9 +129,9 @@ object SongbookFileCodec {
             ),
             favorite = objectValue.optBoolean("favorite", false),
             drumPatternId = objectValue.optString("drum", "")
-                .takeIf { id -> DrumPatterns.forMeter(meter).any { it.id == id } },
+                .takeIf { it.isNotBlank() },
             strumPatternId = objectValue.optString("strum", "")
-                .takeIf { id -> StrumPatterns.forMeter(meter).any { it.id == id } }
+                .takeIf { it.isNotBlank() }
         )
     }
 

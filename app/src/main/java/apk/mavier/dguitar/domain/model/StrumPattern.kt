@@ -54,6 +54,8 @@ data class StrumPattern(
 
 object StrumPatterns {
 
+    const val CUSTOM_PREFIX = "custom-"
+
     private fun stroke(
         step: Int,
         direction: StrumDirection,
@@ -259,4 +261,19 @@ object StrumPatterns {
 
     fun defaultFor(meter: SongMeter): StrumPattern? =
         forMeter(meter).firstOrNull()
+
+    /**
+     * Grid used by the "simple" editor: eighth notes in 4/4 and 3/4, and one
+     * step per eighth-note pulse in 6/8.
+     */
+    fun simpleSubdivisions(meter: SongMeter): Int =
+        if (meter == SongMeter.SIX_EIGHT) 1 else 2
+
+    fun simpleStepCount(meter: SongMeter): Int =
+        meter.beatsPerBar * simpleSubdivisions(meter)
+
+    fun isCustom(pattern: StrumPattern): Boolean =
+        pattern.id.startsWith(CUSTOM_PREFIX)
+
+    fun newCustomId(): String = CUSTOM_PREFIX + java.util.UUID.randomUUID()
 }

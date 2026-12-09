@@ -2,7 +2,9 @@ package apk.mavier.dguitar
 
 import apk.mavier.dguitar.domain.model.SongMeter
 import apk.mavier.dguitar.domain.model.StrumDirection
+import apk.mavier.dguitar.domain.model.StrumPattern
 import apk.mavier.dguitar.domain.model.StrumPatterns
+import apk.mavier.dguitar.domain.model.StrumStroke
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -71,5 +73,28 @@ class StrumPatternTest {
         assertTrue(
             pattern.strokes.all { it.direction == StrumDirection.UP }
         )
+    }
+
+    @Test
+    fun simpleEditorGridFollowsTheMeter() {
+        assertEquals(8, StrumPatterns.simpleStepCount(SongMeter.FOUR_FOUR))
+        assertEquals(6, StrumPatterns.simpleStepCount(SongMeter.THREE_FOUR))
+        assertEquals(6, StrumPatterns.simpleStepCount(SongMeter.SIX_EIGHT))
+        assertEquals(2, StrumPatterns.simpleSubdivisions(SongMeter.FOUR_FOUR))
+        assertEquals(1, StrumPatterns.simpleSubdivisions(SongMeter.SIX_EIGHT))
+    }
+
+    @Test
+    fun customIdsAreRecognised() {
+        val pattern = StrumPattern(
+            id = StrumPatterns.newCustomId(),
+            name = "Mío",
+            beatsPerBar = 4,
+            subdivisionsPerBeat = 2,
+            strokes = listOf(StrumStroke(0, StrumDirection.DOWN))
+        )
+
+        assertTrue(StrumPatterns.isCustom(pattern))
+        assertTrue(!StrumPatterns.isCustom(StrumPatterns.popBasic))
     }
 }
