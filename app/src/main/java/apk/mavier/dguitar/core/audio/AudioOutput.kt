@@ -13,6 +13,15 @@ interface AudioOutput {
     fun stop()
     fun pluck(stringIndex: Int, midi: Int)
     fun silence()
+
+    /**
+     * Stops ringing instrument notes without touching queued percussion, so a
+     * drum groove keeps running while chords are re-attacked.
+     */
+    fun silenceStrings() {
+        silence()
+    }
+
     fun loadSoundFont(font: Sf2SoundFont?)
 
     /** Loads an optional percussion-only SoundFont (General MIDI bank 128). */

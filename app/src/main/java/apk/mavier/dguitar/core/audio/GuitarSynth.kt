@@ -159,8 +159,13 @@ class GuitarSynth : AudioOutput {
 
     /** Stops every currently ringing note without stopping the audio engine. */
     override fun silence() {
-        voices.clear()
+        silenceStrings()
         clearPercussion()
+    }
+
+    /** Stops the string voices but leaves queued drum strokes untouched. */
+    override fun silenceStrings() {
+        voices.clear()
     }
 
     override fun loadSoundFont(font: Sf2SoundFont?) {
@@ -168,8 +173,9 @@ class GuitarSynth : AudioOutput {
     }
 
     override fun loadPercussionFont(font: Sf2SoundFont?) {
+        // Do not clear queued strokes: switching or finishing the load must not
+        // cut the groove that is already scheduled for the current bar.
         percussionFont = font
-        clearPercussion()
     }
 
     override fun playPercussion(note: Int, velocity: Int, delayMs: Long) {

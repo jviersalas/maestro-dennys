@@ -217,7 +217,7 @@ class MainActivity : AppCompatActivity() {
             override fun onFinished() = Unit
         }
         chordAudition = ChordAudition(
-            silenceNotes = { audioSession.silence() },
+            silenceNotes = { audioSession.silenceStrings() },
             player = strumPlayer,
             tuning = { config.tuning }
         )
