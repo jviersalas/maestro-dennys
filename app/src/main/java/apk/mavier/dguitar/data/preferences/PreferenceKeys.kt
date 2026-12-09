@@ -47,4 +47,6 @@ internal object PreferenceKeys {
     const val SONGBOOK_HEY_JUDE_SEEDED = "songbook_hey_jude_seeded"
     const val SONGBOOK_YESTERDAY_SEEDED = "songbook_yesterday_seeded"
     const val SONGBOOK_EXAMPLES_VERSION = "songbook_examples_version"
+
+    const val GUIDED_FAVORITES = "guided_favorites"
 }

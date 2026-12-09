@@ -59,6 +59,8 @@ class AudioSessionTest {
         }
         override fun hasCompletedOnboarding(): Boolean = true
         override fun setOnboardingCompleted(completed: Boolean) = Unit
+        override fun loadGuidedFavoriteIds(): Set<String> = emptySet()
+        override fun saveGuidedFavoriteIds(ids: Set<String>) = Unit
     }
 
     private class FakeSoundFonts : SoundFontRepository {

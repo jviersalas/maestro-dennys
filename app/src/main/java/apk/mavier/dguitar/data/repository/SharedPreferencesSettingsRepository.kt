@@ -115,6 +115,17 @@ class SharedPreferencesSettingsRepository(context: Context) : SettingsRepository
         prefs.edit().putBoolean(PreferenceKeys.ONBOARDING_COMPLETED, completed).apply()
     }
 
+    override fun loadGuidedFavoriteIds(): Set<String> =
+        prefs.getStringSet(PreferenceKeys.GUIDED_FAVORITES, emptySet())
+            ?.toSet()
+            .orEmpty()
+
+    override fun saveGuidedFavoriteIds(ids: Set<String>) {
+        prefs.edit()
+            .putStringSet(PreferenceKeys.GUIDED_FAVORITES, ids.toSet())
+            .apply()
+    }
+
     override fun loadSoundProfile(): SoundProfile =
         SoundProfileCodec.parse(prefs.getString(PreferenceKeys.SOUND_PROFILE, null))
 

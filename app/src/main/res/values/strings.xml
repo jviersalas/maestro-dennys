@@ -400,6 +400,38 @@
     <string name="song_grid_row_description">Fila %1$d</string>
     <string name="song_grid_cell_add">Añadir acorde al compás %1$d</string>
     <string name="song_grid_cell_description">Acorde %1$s en la fila %2$d. Toca para escuchar.</string>
+    <!-- Songbook favorites, meter, capo and accompaniment -->
+    <string name="favorite_on">★</string>
+    <string name="favorite_off">☆</string>
+    <string name="favorite_add">Añadir %1$s a favoritos</string>
+    <string name="favorite_remove">Quitar %1$s de favoritos</string>
+    <string name="guided_favorites">★ Favoritas</string>
+    <string name="guided_favorites_empty">Marca progresiones con ★ para verlas aquí.</string>
+
+    <string name="songbook_search_hint">Buscar canción o artista</string>
+    <string name="songbook_filter_all">Todas</string>
+    <string name="songbook_filter_favorites">Favoritas</string>
+    <string name="songbook_filter_recent">Recientes</string>
+    <string name="songbook_no_results_title">Sin resultados</string>
+    <string name="songbook_no_results_body">Prueba con otro título, artista o filtro.</string>
+
+    <string name="song_capo_chip">Capo %1$d</string>
+    <string name="song_transpose_chip">Tono %1$s</string>
+    <string name="song_meter_chip">Compás %1$s</string>
+    <string name="song_drums_chip">Batería</string>
+    <string name="song_strum_chip">Rasgueo</string>
+    <string name="song_capo_title">Capo</string>
+    <string name="song_transpose_title">Transponer canción</string>
+    <string name="song_meter_title">Compás</string>
+    <string name="song_drums_title">Batería de la canción</string>
+    <string name="song_strum_title">Rasgueo</string>
+    <string name="song_capo_off">0 · sin capo</string>
+    <string name="song_transpose_original">Tono original (0)</string>
+    <string name="song_strum_off">Sin rasgueo</string>
+    <string name="strum_practice_started">Rasgueo %1$s · 90 BPM</string>
+    <string name="song_sounding_value">Suena: %1$s</string>
+    <string name="song_edit_original_key">Editar acorde (tono original)</string>
+
     <string name="chord_strings">Cuerdas</string>
     <string name="chord_strings_active_chip">Cuerdas (%1$d)</string>
     <string name="chord_strings_description">Seleccionar las cuerdas que se usarán en el mástil</string>

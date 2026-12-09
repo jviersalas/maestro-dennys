@@ -5,10 +5,12 @@ import apk.mavier.dguitar.domain.model.Chords
 import apk.mavier.dguitar.domain.model.Song
 import apk.mavier.dguitar.domain.model.SongBar
 import apk.mavier.dguitar.domain.model.SongChord
+import apk.mavier.dguitar.domain.model.SongMeter
 import apk.mavier.dguitar.domain.model.SongPart
 import apk.mavier.dguitar.domain.model.SongPartType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SongbookFileCodecTest {
@@ -65,5 +67,68 @@ class SongbookFileCodecTest {
         assertThrows(IllegalArgumentException::class.java) {
             SongbookFileCodec.decode("""{"format":"Otro","version":1,"songs":[]}""")
         }
+    }
+
+    @Test
+    fun roundTripPreservesMeterCapoAndAccompaniment() {
+        val song = Song(
+            id = "portable",
+            title = "Con capo",
+            meter = SongMeter.THREE_FOUR,
+            capo = 3,
+            transpose = -2,
+            favorite = true,
+            drumPatternId = "waltz_34",
+            strumPatternId = "strum_waltz",
+            parts = listOf(
+                SongPart(
+                    name = "Verso",
+                    bars = listOf(SongBar(listOf(SongChord(0, Chords.MAJOR))))
+                )
+            )
+        )
+
+        val result = SongbookFileCodec.decode(
+            SongbookFileCodec.encode(listOf(song))
+        ).single()
+
+        assertEquals(SongMeter.THREE_FOUR, result.meter)
+        assertEquals(3, result.capo)
+        assertEquals(-2, result.transpose)
+        assertTrue(result.favorite)
+        assertEquals("waltz_34", result.drumPatternId)
+        assertEquals("strum_waltz", result.strumPatternId)
+    }
+
+    @Test
+    fun versionOneFilesOpenWithDefaults() {
+        val raw = """
+            {
+              "format": "MDennys",
+              "version": 1,
+              "songs": [{
+                "title": "Vieja",
+                "artist": "",
+                "bpm": 80,
+                "parts": [{
+                  "name": "Verso",
+                  "type": "VERSO",
+                  "lyrics": "",
+                  "repeat": 1,
+                  "bars": [[{"root": 0, "quality": "", "bass": -1}]]
+                }]
+              }]
+            }
+        """.trimIndent()
+
+        val song = SongbookFileCodec.decode(raw).single()
+
+        assertEquals(SongMeter.FOUR_FOUR, song.meter)
+        assertEquals(0, song.capo)
+        assertEquals(0, song.transpose)
+        assertEquals(false, song.favorite)
+        assertEquals(null, song.drumPatternId)
+        assertEquals(null, song.strumPatternId)
+        assertEquals(1, song.parts.single().bars.size)
     }
 }

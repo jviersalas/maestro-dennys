@@ -13,6 +13,38 @@ enum class SongPartType(val label: String) {
     OTRO("Otra")
 }
 
+/**
+ * Meter of a song. [beatsPerBar] counts the pulses the player feels (4 in 4/4,
+ * 3 in 3/4 and 6 eighth-note pulses in 6/8); [beatUnit] is the note value of
+ * those pulses and is only used to derive the sixteenth-note grid.
+ */
+enum class SongMeter(
+    val beatsPerBar: Int,
+    val beatUnit: Int,
+    val label: String
+) {
+    FOUR_FOUR(4, 4, "4/4"),
+    THREE_FOUR(3, 4, "3/4"),
+    SIX_EIGHT(6, 8, "6/8");
+
+    /** Sixteenth-note grid used by drums and the strum scheduler. */
+    val sixteenthsPerBar: Int
+        get() = beatsPerBar * 16 / beatUnit
+
+    /** Duration of one sixteenth note at [bpm], in milliseconds. */
+    fun sixteenthStepMs(bpm: Int): Double =
+        60_000.0 / bpm.coerceAtLeast(1) * beatUnit / 16.0
+
+    /** Duration of one full bar at [bpm], in milliseconds. */
+    fun barDurationMs(bpm: Int): Double =
+        beatsPerBar * 60_000.0 / bpm.coerceAtLeast(1)
+
+    companion object {
+        fun fromName(name: String?): SongMeter =
+            values().firstOrNull { it.name == name } ?: FOUR_FOUR
+    }
+}
+
 data class SongChord(
     override val rootPc: Int,
     override val quality: ChordQuality,
@@ -75,7 +107,14 @@ data class Song(
     val title: String,
     val artist: String = "",
     val bpm: Int = Songbook.DEFAULT_BPM,
-    val parts: List<SongPart> = emptyList()
+    val parts: List<SongPart> = emptyList(),
+    val meter: SongMeter = SongMeter.FOUR_FOUR,
+    val capo: Int = 0,
+    val transpose: Int = 0,
+    val favorite: Boolean = false,
+    val lastOpenedAt: Long = 0L,
+    val drumPatternId: String? = null,
+    val strumPatternId: String? = null
 )
 
 data class SongStep(
@@ -101,8 +140,17 @@ object Songbook {
     const val MAX_BPM = 220
     const val MIN_REPEAT = 1
     const val MAX_REPEAT = 99
+    const val MIN_CAPO = 0
+    const val MAX_CAPO = 12
+    const val MIN_TRANSPOSE = -11
+    const val MAX_TRANSPOSE = 11
 
     fun normalizeBpm(bpm: Int): Int = bpm.coerceIn(MIN_BPM, MAX_BPM)
+
+    fun normalizeCapo(capo: Int): Int = capo.coerceIn(MIN_CAPO, MAX_CAPO)
+
+    fun normalizeTranspose(transpose: Int): Int =
+        transpose.coerceIn(MIN_TRANSPOSE, MAX_TRANSPOSE)
 
     fun normalizeRepeatCount(count: Int): Int =
         count.coerceIn(MIN_REPEAT, MAX_REPEAT)
@@ -133,7 +181,7 @@ object Songbook {
                         return@flatMapIndexed emptyList()
                     }
                     val durationBeats =
-                        SongStep.BEATS_PER_BAR.toDouble() / barChords.size
+                        song.meter.beatsPerBar.toDouble() / barChords.size
                     val barSteps = barChords.mapIndexed { indexInBar, chord ->
                         SongStep(
                             partIndex = partIndex,
@@ -173,10 +221,16 @@ object Songbook {
         return "$partsLabel · $chordsLabel"
     }
 
-    fun firstChordSummary(song: Song, useFlats: Boolean, limit: Int = 6): String =
+    fun firstChordSummary(
+        song: Song,
+        useFlats: Boolean,
+        transpose: Int = 0,
+        limit: Int = 6
+    ): String =
         song.parts
             .flatMap { it.chords }
             .take(limit)
+            .map { chord -> SongTransposer.transpose(chord, transpose) }
             .joinToString(" · ") { it.label(useFlats) }
 
     /**

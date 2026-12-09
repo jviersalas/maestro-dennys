@@ -5,6 +5,8 @@ import apk.mavier.dguitar.R
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -31,6 +33,10 @@ import apk.mavier.dguitar.domain.model.Scales
 import apk.mavier.dguitar.domain.model.SequencePositions
 import apk.mavier.dguitar.domain.model.SoundProfile
 import apk.mavier.dguitar.domain.model.SongChord
+import apk.mavier.dguitar.domain.model.SongMeter
+import apk.mavier.dguitar.domain.model.StrumDirection
+import apk.mavier.dguitar.domain.model.StrumPattern
+import apk.mavier.dguitar.domain.model.StrumPatterns
 import apk.mavier.dguitar.domain.model.Tunings
 import apk.mavier.dguitar.domain.model.ViewMode
 import apk.mavier.dguitar.domain.repository.SettingsRepository
@@ -50,6 +56,7 @@ import apk.mavier.dguitar.presentation.common.SongChordPickerDialog
 import apk.mavier.dguitar.presentation.common.instrumentLabel
 import apk.mavier.dguitar.presentation.common.showLabeledMenu
 import apk.mavier.dguitar.presentation.common.soundProfileLabel
+import apk.mavier.dguitar.presentation.common.toggleGuidedFavorite
 import apk.mavier.dguitar.presentation.improvisation.ImprovisationActivity
 import apk.mavier.dguitar.presentation.learning.LearningMenuActivity
 import apk.mavier.dguitar.presentation.theme.ChordColorProvider
@@ -78,6 +85,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var strumPlayer: NoteSequencePlayer
     private lateinit var chordAudition: ChordAudition
     private var sequencePlaying = false
+    private val strumHandler = Handler(Looper.getMainLooper())
+    private var strumLoopRunnable: Runnable? = null
+    private var strumPracticeActive = false
+    private var strumPracticeId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -152,6 +163,8 @@ class MainActivity : AppCompatActivity() {
             useCase = guidedProgressionUseCase,
             keyProvider = { config.rootPc },
             useFlatsProvider = { config.useFlats },
+            favoritesProvider = { settingsRepository.loadGuidedFavoriteIds() },
+            onToggleFavorite = { id -> settingsRepository.toggleGuidedFavorite(id) },
             onPractice = { progression, keyRootPc, loop ->
                 startActivity(
                     Intent(this, ImprovisationActivity::class.java).apply {
@@ -241,7 +254,13 @@ class MainActivity : AppCompatActivity() {
         binding.settingsButton.setOnClickListener { showSettingsMenu(it) }
         binding.scaleButton.setOnClickListener { showScaleOrChordMenu(it) }
         binding.sequenceButton.setOnClickListener { toggleSequence() }
-        binding.strumButton.setOnClickListener { strumChord() }
+        binding.strumButton.setOnClickListener {
+            if (strumPracticeActive) stopStrumPractice() else strumChord()
+        }
+        binding.strumButton.setOnLongClickListener {
+            showStrumPracticeDialog()
+            true
+        }
         binding.guideButton.setOnClickListener { chordGuideController.show() }
         binding.stringsButton.setOnClickListener {
             val hintRes = if (config.mode == ViewMode.SCALE) {
@@ -288,6 +307,7 @@ class MainActivity : AppCompatActivity() {
     private fun openLearningMenu() {
         stopSequence()
         stopStrum()
+        stopStrumPractice()
         startActivity(
             Intent(this, LearningMenuActivity::class.java).addFlags(
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -305,6 +325,7 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         stopSequence()
         stopStrum()
+        stopStrumPractice()
         audioSession.stop()
     }
 
@@ -764,6 +785,63 @@ class MainActivity : AppCompatActivity() {
         chordAudition.stop()
     }
 
+    private fun showStrumPracticeDialog() {
+        val patterns = StrumPatterns.forMeter(SongMeter.FOUR_FOUR)
+        val items = mutableListOf(getString(R.string.song_strum_off))
+        items.addAll(patterns.map { it.name })
+        val selected = patterns.indexOfFirst { it.id == strumPracticeId } + 1
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.song_strum_title)
+            .setSingleChoiceItems(items.toTypedArray(), selected) { dialog, which ->
+                dialog.dismiss()
+                startStrumPractice(patterns.getOrNull(which - 1))
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun startStrumPractice(pattern: StrumPattern?) {
+        stopStrumPractice()
+        if (pattern == null) return
+        strumPracticeId = pattern.id
+        strumPracticeActive = true
+        val bpm = STRUM_PRACTICE_BPM
+        val runnable = object : Runnable {
+            override fun run() {
+                if (!strumPracticeActive) return
+                val chord = SongChord(config.rootPc, config.chord)
+                pattern.strokes.forEach { stroke ->
+                    val up = when (stroke.direction) {
+                        StrumDirection.UP -> true
+                        StrumDirection.DOWN -> false
+                        else -> return@forEach
+                    }
+                    strumHandler.postDelayed({
+                        if (strumPracticeActive) {
+                            chordAudition.playStrum(chord, up)
+                        }
+                    }, pattern.offsetMs(stroke, bpm))
+                }
+                strumHandler.postDelayed(this, pattern.barDurationMs(bpm))
+            }
+        }
+        strumLoopRunnable = runnable
+        strumHandler.post(runnable)
+        Toast.makeText(
+            this,
+            getString(R.string.strum_practice_started, pattern.name),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun stopStrumPractice() {
+        strumPracticeActive = false
+        strumLoopRunnable?.let { strumHandler.removeCallbacks(it) }
+        strumLoopRunnable = null
+        strumPracticeId = null
+        chordAudition.stop()
+    }
+
     private fun toggleAccidental() {
         updateConfig(config.copy(useFlats = !config.useFlats))
     }
@@ -778,6 +856,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_OPEN_CIRCLE = "extra_open_circle"
 
         private const val SEQUENCE_STEP_MS = 230L
+        private const val STRUM_PRACTICE_BPM = 90
     }
 }
 

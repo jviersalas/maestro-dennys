@@ -47,11 +47,29 @@ class ChordAudition(
         player.play(steps, stepMs)
     }
 
+    /**
+     * Plays a single strum stroke: down sweeps from the lowest note, up from
+     * the highest. The shorter step keeps repeated strokes from piling up.
+     */
+    fun playStrum(spec: ChordSpec, up: Boolean, stepMs: Long = STRUM_STEP_MS) {
+        val steps = ChordNotes.steps(spec, tuning())
+        if (steps.isEmpty()) return
+        val ordered = if (up) {
+            steps.sortedByDescending { it.midi }
+        } else {
+            steps.sortedBy { it.midi }
+        }
+        stop()
+        silenceNotes()
+        player.play(ordered, stepMs)
+    }
+
     fun stop() {
         player.stop()
     }
 
     private companion object {
         const val DEFAULT_STEP_MS = 70L
+        const val STRUM_STEP_MS = 22L
     }
 }

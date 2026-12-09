@@ -25,6 +25,15 @@
 
 ## Novedades
 
+- **Cancionero más completo**: favoritos, búsqueda por título o artista y filtro
+  de recientes. Cada canción guarda su **capo** y su **transposición** sin tocar
+  los acordes originales, admite compás **4/4, 3/4 y 6/8** y puede sonar con
+  **batería propia** y guía de **rasgueo**.
+- **Rasgueos con sonido**: biblioteca de patrones pop, rock, balada, vals,
+  6/8, reggae y funk que se sincronizan con la reproducción del cancionero y se
+  pueden practicar en Acordes manteniendo pulsado **Púa**.
+- **Favoritos en progresiones guiadas**: marca con ★ las progresiones que más
+  practicas y fíltralas desde el mismo diálogo.
 - **Onboarding una sola vez**: la primera vez eliges guitarra o bajo; después
   entras al **panel de módulos** para elegir Acordes, Escalas, Progresión,
   Improvisación o Afinación, y puedes volver a él desde cualquier módulo.
@@ -76,8 +85,9 @@
 | **Acordes** | 24 tipos de acorde |
 | **Improvisación** | 40–220 BPM · progresiones guardadas · metrónomo · batería pop/rock |
 | **Progresiones guiadas** | 133 progresiones por estilo · loop · transposición libre |
-| **Cancionero** | Canciones con partes, bloques de acordes y reproducción |
-| **Batería** | 8 patrones pop/rock · SF2 Tama Rock Star · respaldo sintetizado |
+| **Cancionero** | Favoritos, búsqueda, capo/tono, 4/4–3/4–6/8, batería y rasgueo |
+| **Batería** | 11 patrones (4/4, 3/4 y 6/8) · SF2 Tama Rock Star · respaldo sintetizado |
+| **Rasgueos** | 11 patrones · guía animada · strum con sonido |
 | **Sonido** | 3 SF2 incluidos (guitarra, bajo y batería) + importación |
 | **Tests** | Dominio, audio, geometría del mástil y playback |
 | **CI** | GitHub Actions (tests + lint + build) |
@@ -315,12 +325,26 @@ las semicorcheas mantengan una separación estable. Si el kit no carga, suena un
   diagrama del acorde como guía y reproducción donde cada acorde suena una vez
   y se mantiene durante su parte del compás. Incluye por defecto “Hey Jude” y
   “Yesterday” de The Beatles.
+  - **Favoritos, búsqueda y recientes**: estrella por canción, buscador por
+    título o artista (sin distinguir mayúsculas ni acentos) y filtros **Todas ·
+    Favoritas · Recientes**.
+  - **Capo y transposición**: cada canción guarda su capo (0–12) y su tono
+    (−11…+11). Los acordes se muestran transportados y suenan con el capo
+    aplicado; el archivo original nunca se altera. La guía indica el capo y la
+    nota que suena.
+  - **Compás**: **4/4**, **3/4** y **6/8**. El compás decide la duración de los
+    compases, los patrones de batería disponibles y la rejilla de rasgueo.
+  - **Batería por canción**: elige **Sin batería** o cualquiera de los patrones
+    compatibles con el compás; se programa por compás y respeta el tempo.
+  - **Rasgueo**: activa un patrón (`↓ ↑ ×`) bajo el acorde actual. Las flechas
+    se resaltan al ritmo y cada golpe suena con el acorde.
   - **Compartir e importar**: desde **Opciones → Compartir .MDennys** se genera
     un archivo portable con la canción, y el botón **Importar** del cancionero
     carga una o varias canciones desde ese formato. El archivo `.MDennys` es
-    JSON con la versión del formato, los datos de la canción y sus partes,
-    compases y acordes; se puede enviar por cualquier medio y abrir en otro
-    dispositivo con DGuitar.
+    JSON con la versión del formato, los datos de la canción (incluidos compás,
+    capo, tono, favorito, batería y rasgueo) y sus partes, compases y acordes; se
+    puede enviar por cualquier medio y abrir en otro dispositivo con DGuitar.
+    Los archivos de la versión 1 se siguen abriendo con valores por defecto.
   - **Reproducción fluida**: durante Play solo se actualiza el acorde activo,
     las pestañas y el desplazamiento; la cuadrícula completa no se reconstruye
     en cada cambio, incluso en canciones de más de 100 compases.

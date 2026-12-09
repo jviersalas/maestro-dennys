@@ -71,9 +71,11 @@ import apk.mavier.dguitar.domain.usecase.GetImprovisationStepsUseCase
 import apk.mavier.dguitar.presentation.common.AudioSession
 import apk.mavier.dguitar.presentation.common.ChordPickerPanel
 import apk.mavier.dguitar.presentation.common.ChordStringSelectionDialog
+import apk.mavier.dguitar.presentation.common.DrumKit
 import apk.mavier.dguitar.presentation.common.GuidedProgressionsDialogController
 import apk.mavier.dguitar.presentation.common.HandlerScheduler
 import apk.mavier.dguitar.presentation.common.instrumentLabel
+import apk.mavier.dguitar.presentation.common.toggleGuidedFavorite
 import apk.mavier.dguitar.presentation.learning.LearningMenuActivity
 import apk.mavier.dguitar.presentation.theme.ChordColorProvider
 import apk.mavier.dguitar.presentation.ui.FretboardView
@@ -84,6 +86,7 @@ class ImprovisationActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityImprovisationBinding
     private lateinit var audioSession: AudioSession
+    private lateinit var drumKit: DrumKit
     private lateinit var tuning: Tuning
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var improvisationRepository: ImprovisationRepository
@@ -224,6 +227,11 @@ class ImprovisationActivity : AppCompatActivity() {
             bassMode = !isGuitar
         }
         audioSession.refresh()
+        drumKit = DrumKit(
+            soundFonts = soundFontRepository,
+            audioSession = audioSession,
+            isActive = { !isFinishing && !isDestroyed }
+        )
         loadDrumKit()
         stringSelectionDialog = ChordStringSelectionDialog(
             activity = this,
@@ -291,6 +299,8 @@ class ImprovisationActivity : AppCompatActivity() {
             useCase = guidedProgressionUseCase,
             keyProvider = { scaleRootPc },
             useFlatsProvider = { useFlats },
+            favoritesProvider = { settingsRepository.loadGuidedFavoriteIds() },
+            onToggleFavorite = { id -> settingsRepository.toggleGuidedFavorite(id) },
             onPractice = { guided, keyRootPc, loop ->
                 applyGuidedProgression(guided, keyRootPc, autoPlay = true, loop = loop)
             }
@@ -1276,10 +1286,7 @@ class ImprovisationActivity : AppCompatActivity() {
     }
 
     private fun loadDrumKit() {
-        soundFontRepository.load(SoundProfile.bundledDrums) { font ->
-            if (isFinishing || isDestroyed) return@load
-            audioSession.loadPercussion(font)
-        }
+        drumKit.load()
     }
 
     private fun toggleDrums() {
@@ -1659,13 +1666,7 @@ class ImprovisationActivity : AppCompatActivity() {
     private fun startDrumsForBar() {
         val pattern = drumPattern ?: return
         if (!drumsEnabled) return
-        pattern.hits.forEach { hit ->
-            audioSession.playPercussion(
-                note = hit.note,
-                velocity = hit.velocity,
-                delayMs = DrumPattern.offsetMs(hit.step, bpm)
-            )
-        }
+        drumKit.playBar(pattern, bpm)
     }
 
     private fun startMetronomeForBar() {

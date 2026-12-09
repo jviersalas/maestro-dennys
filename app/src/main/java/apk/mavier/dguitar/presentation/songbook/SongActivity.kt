@@ -32,20 +32,28 @@ import apk.mavier.dguitar.databinding.ItemSongPartBinding
 import apk.mavier.dguitar.domain.di.DependencyProvider
 import apk.mavier.dguitar.domain.model.ChordTheory
 import apk.mavier.dguitar.domain.model.Chords
+import apk.mavier.dguitar.domain.model.DrumPattern
+import apk.mavier.dguitar.domain.model.DrumPatterns
 import apk.mavier.dguitar.domain.model.Song
 import apk.mavier.dguitar.domain.model.SongBar
 import apk.mavier.dguitar.domain.model.SongChord
+import apk.mavier.dguitar.domain.model.SongMeter
 import apk.mavier.dguitar.domain.model.SongPart
 import apk.mavier.dguitar.domain.model.SongPartType
 import apk.mavier.dguitar.domain.model.SongStep
+import apk.mavier.dguitar.domain.model.SongTransposer
 import apk.mavier.dguitar.domain.model.Songbook
 import apk.mavier.dguitar.domain.model.SoundProfile
+import apk.mavier.dguitar.domain.model.StrumDirection
+import apk.mavier.dguitar.domain.model.StrumPattern
+import apk.mavier.dguitar.domain.model.StrumPatterns
 import apk.mavier.dguitar.domain.model.Tuning
 import apk.mavier.dguitar.domain.repository.SettingsRepository
 import apk.mavier.dguitar.domain.repository.SongbookRepository
 import apk.mavier.dguitar.domain.repository.SoundFontRepository
 import apk.mavier.dguitar.presentation.common.AudioSession
 import apk.mavier.dguitar.presentation.common.ChordAudition
+import apk.mavier.dguitar.presentation.common.DrumKit
 import apk.mavier.dguitar.presentation.common.HandlerScheduler
 import apk.mavier.dguitar.presentation.common.NoteSequencePlayer
 import apk.mavier.dguitar.presentation.common.NoteStep
@@ -92,7 +100,11 @@ class SongActivity : AppCompatActivity() {
     private lateinit var strumPlayer: NoteSequencePlayer
     private lateinit var chordAudition: ChordAudition
     private lateinit var playbackController: SongPlaybackController
+    private lateinit var drumKit: DrumKit
     private val handler = Handler(Looper.getMainLooper())
+    private val strumRunnables = mutableListOf<Runnable>()
+    private val strumChips = mutableListOf<TextView>()
+    private var lastBarKey: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -173,6 +185,12 @@ class SongActivity : AppCompatActivity() {
             bassMode = !isGuitar
         }
         audioSession.refresh()
+        drumKit = DrumKit(
+            soundFonts = soundFontRepository,
+            audioSession = audioSession,
+            isActive = { !isFinishing && !isDestroyed }
+        )
+        if (loaded.drumPatternId != null) drumKit.load()
         strumPlayer = NoteSequencePlayer(HandlerScheduler(handler))
         strumPlayer.listener = object : NoteSequencePlayer.Listener {
             override fun onNoteStep(step: NoteStep, index: Int) {
@@ -197,7 +215,8 @@ class SongActivity : AppCompatActivity() {
                 selectedPartIndex = step.partIndex
                 activeStepIndex = stepIndex
                 updateActiveSelection(previousStep)
-                strum(step.chord)
+                if (strumPattern() == null) strum(soundingChord(step.chord))
+                beginBarTracks(step)
                 scrollToActiveChord()
             }
 
@@ -207,6 +226,9 @@ class SongActivity : AppCompatActivity() {
 
             override fun onFinished() {
                 playing = false
+                if (::drumKit.isInitialized) drumKit.stop()
+                cancelStrum()
+                lastBarKey = null
                 returnToStart()
             }
         }
@@ -256,11 +278,129 @@ class SongActivity : AppCompatActivity() {
     private fun firstStepOfPart(partIndex: Int): Int =
         song?.let { Songbook.firstStepOfPart(it, partIndex) } ?: 0
 
+    private fun displayChord(chord: SongChord): SongChord {
+        val current = song ?: return chord
+        return SongTransposer.display(chord, current)
+    }
+
+    private fun soundingChord(chord: SongChord): SongChord {
+        val current = song ?: return chord
+        return SongTransposer.sounding(chord, current)
+    }
+
+    private fun drumPattern(): DrumPattern? =
+        song?.drumPatternId?.let { DrumPatterns.find(it) }
+
+    private fun strumPattern(): StrumPattern? =
+        song?.strumPatternId?.let { StrumPatterns.find(it) }
+
+    private fun signedTranspose(value: Int): String =
+        if (value > 0) "+$value" else value.toString()
+
     private fun renderAll() {
         renderHeader()
+        renderTools()
+        renderStrumStrip()
         renderPartTabs()
         renderParts()
         renderChordGuide()
+    }
+
+    private fun renderTools() {
+        val current = currentSong() ?: return
+        binding.songToolsRow.removeAllViews()
+
+        val capo = createChip(
+            getString(R.string.song_capo_chip, current.capo),
+            current.capo > 0
+        )
+        capo.contentDescription = getString(R.string.song_capo_title)
+        capo.setOnClickListener { showCapoDialog() }
+        capo.setOnLongClickListener {
+            updateCapo(0)
+            true
+        }
+        binding.songToolsRow.addView(capo)
+
+        val transpose = createChip(
+            getString(
+                R.string.song_transpose_chip,
+                signedTranspose(current.transpose)
+            ),
+            current.transpose != 0
+        )
+        transpose.contentDescription = getString(R.string.song_transpose_title)
+        transpose.setOnClickListener { showTransposeDialog() }
+        transpose.setOnLongClickListener {
+            updateTranspose(0)
+            true
+        }
+        binding.songToolsRow.addView(transpose)
+
+        val meter = createChip(
+            getString(R.string.song_meter_chip, current.meter.label),
+            current.meter != SongMeter.FOUR_FOUR
+        )
+        meter.contentDescription = getString(R.string.song_meter_title)
+        meter.setOnClickListener { showMeterDialog() }
+        binding.songToolsRow.addView(meter)
+
+        val drums = createChip(
+            getString(R.string.song_drums_chip),
+            drumPattern() != null
+        )
+        drums.contentDescription = getString(R.string.song_drums_title)
+        drums.setOnClickListener { toggleDrums() }
+        drums.setOnLongClickListener {
+            showDrumPatternDialog()
+            true
+        }
+        binding.songToolsRow.addView(drums)
+
+        val strum = createChip(
+            getString(R.string.song_strum_chip),
+            strumPattern() != null
+        )
+        strum.contentDescription = getString(R.string.song_strum_title)
+        strum.setOnClickListener { toggleStrum() }
+        strum.setOnLongClickListener {
+            showStrumPatternDialog()
+            true
+        }
+        binding.songToolsRow.addView(strum)
+    }
+
+    private fun renderStrumStrip() {
+        binding.strumRow.removeAllViews()
+        strumChips.clear()
+        val pattern = strumPattern()
+        if (pattern == null) {
+            binding.strumScroll.visibility = View.GONE
+            return
+        }
+        binding.strumScroll.visibility = View.VISIBLE
+        for (step in 0 until pattern.stepsPerBar) {
+            val stroke = pattern.strokeAt(step)
+            val label = when (stroke?.direction) {
+                StrumDirection.DOWN -> "↓"
+                StrumDirection.UP -> "↑"
+                StrumDirection.MUTE -> "×"
+                else -> "·"
+            }
+            val chip = createChip(label, false)
+            chip.textSize = 16f
+            chip.minWidth = dp(34)
+            chip.setPadding(dp(8), dp(4), dp(8), dp(4))
+            chip.contentDescription = "$label ${step + 1}"
+            strumChips.add(chip)
+            binding.strumRow.addView(chip)
+        }
+    }
+
+    private fun highlightStrum(step: Int) {
+        strumChips.forEachIndexed { index, chip ->
+            chip.isSelected = index == step
+        }
     }
 
     private fun renderHeader() {
@@ -302,15 +442,16 @@ class SongActivity : AppCompatActivity() {
 
     private fun renderCurrentChord() {
         val step = activeStep()
-        binding.currentChord.text = step?.chord?.label(useFlats)
+        val chord = step?.let { displayChord(it.chord) }
+        binding.currentChord.text = chord?.label(useFlats)
             ?: getString(R.string.song_no_current_chord)
         binding.currentChord.setTextColor(
-            step?.let { ChordColorProvider.labelColor(it.chord.rootPc) }
+            chord?.let { ChordColorProvider.labelColor(it.rootPc) }
                 ?: getColor(R.color.text_muted)
         )
-        binding.currentChord.isSelected = step != null && playing
-        binding.currentChord.contentDescription = step?.let {
-            getString(R.string.song_current_chord, it.chord.label(useFlats))
+        binding.currentChord.isSelected = chord != null && playing
+        binding.currentChord.contentDescription = chord?.let {
+            getString(R.string.song_current_chord, it.label(useFlats))
         } ?: getString(R.string.song_no_current_chord)
     }
 
@@ -463,11 +604,12 @@ class SongActivity : AppCompatActivity() {
                         setGridCellWeight(cell, slotWeight)
                         val stepIndex = firstStepOfPart(partIndex) +
                             chordOffset + column
+                        val display = displayChord(chord)
                         cell.tag = chordTag(partIndex, barIndex, column)
                         chordViews[chordTag(partIndex, barIndex, column)] = cell
-                        cell.text = chord.label(useFlats)
+                        cell.text = display.label(useFlats)
                         cell.setTextColor(
-                            ChordColorProvider.labelColor(chord.rootPc)
+                            ChordColorProvider.labelColor(display.rootPc)
                         )
                         cell.setBackgroundResource(R.drawable.bg_grid_cell)
                         cell.isClickable = true
@@ -477,7 +619,7 @@ class SongActivity : AppCompatActivity() {
                             active.indexInBar == column
                         cell.contentDescription = getString(
                             R.string.song_grid_cell_description,
-                            chord.label(useFlats),
+                            display.label(useFlats),
                             rowNumber
                         )
                         cell.setOnClickListener { selectChord(stepIndex) }
@@ -573,7 +715,10 @@ class SongActivity : AppCompatActivity() {
                 getString(R.string.song_guide_hint)
             binding.guideChordName.text = getString(R.string.song_no_current_chord)
             binding.guideChordName.setTextColor(getColor(R.color.text_muted))
-            binding.guideChordMeta.text = getString(R.string.song_capo_zero)
+            binding.guideChordMeta.text = getString(
+                R.string.song_capo_value,
+                song?.capo ?: 0
+            )
             binding.guideChordNotes.text = ""
             binding.guideChordHint.visibility = View.VISIBLE
             binding.guideChordHint.text = getString(R.string.song_guide_hint)
@@ -585,7 +730,8 @@ class SongActivity : AppCompatActivity() {
         binding.listenChordButton.visibility = View.VISIBLE
         binding.listenChordButton.isEnabled = true
         binding.listenChordButton.alpha = 1f
-        val chord = step.chord
+        val current = currentSong()
+        val chord = displayChord(step.chord)
         binding.guideChordDiagram.setData(
             ChordTheory.diagram(chord.rootPc, chord.quality, tuning, useFlats)
         )
@@ -594,7 +740,17 @@ class SongActivity : AppCompatActivity() {
             ChordColorProvider.labelColor(chord.rootPc)
         )
         binding.guideChordMeta.text = buildString {
-            append(getString(R.string.song_capo_value, 0))
+            append(getString(R.string.song_capo_value, current?.capo ?: 0))
+            if (current != null && (current.capo > 0 || current.transpose != 0)) {
+                val sounding = SongTransposer.sounding(step.chord, current)
+                append(" · ")
+                append(
+                    getString(
+                        R.string.song_sounding_value,
+                        sounding.label(useFlats)
+                    )
+                )
+            }
             chord.bassLabel(useFlats)?.let { bass ->
                 append(" · ")
                 append(getString(R.string.song_bass_value, bass))
@@ -653,11 +809,72 @@ class SongActivity : AppCompatActivity() {
         selectedPartIndex = step.partIndex
         activeStepIndex = stepIndex
         updateActiveSelection(previousStep)
-        strum(step.chord)
+        strum(soundingChord(step.chord))
     }
 
     private fun previewActiveChord() {
-        activeStep()?.let { strum(it.chord) }
+        activeStep()?.let { strum(soundingChord(it.chord)) }
+    }
+
+    private fun beginBarTracks(step: SongStep) {
+        val key = "${step.partIndex}:${step.repeatIndex}:${step.barIndex}"
+        if (key == lastBarKey) return
+        lastBarKey = key
+        val startOffsetMs = (step.indexInBar * stepDurationMs(step)).toLong()
+        startDrumsForBar(startOffsetMs)
+        startStrumForBar(startOffsetMs)
+    }
+
+    private fun stepDurationMs(step: SongStep): Double =
+        60_000.0 / bpm.coerceAtLeast(1) * step.durationBeats
+
+    private fun startDrumsForBar(startOffsetMs: Long) {
+        if (!playing) return
+        val pattern = drumPattern() ?: return
+        val meter = song?.meter ?: SongMeter.FOUR_FOUR
+        drumKit.playBar(
+            pattern = pattern,
+            bpm = bpm,
+            startOffsetMs = startOffsetMs,
+            stepMs = meter.sixteenthStepMs(bpm)
+        )
+    }
+
+    private fun startStrumForBar(startOffsetMs: Long) {
+        cancelStrum()
+        if (!playing) return
+        val pattern = strumPattern() ?: return
+        val unit = pattern.stepUnitMs(bpm)
+        pattern.strokes.forEach { stroke ->
+            val due = stroke.step * unit
+            if (due + 0.5 < startOffsetMs) return@forEach
+            val runnable = Runnable {
+                if (!playing) return@Runnable
+                highlightStrum(stroke.step)
+                val chord = activeStep()?.let { soundingChord(it.chord) }
+                    ?: return@Runnable
+                when (stroke.direction) {
+                    StrumDirection.DOWN ->
+                        chordAudition.playStrum(chord, up = false)
+
+                    StrumDirection.UP ->
+                        chordAudition.playStrum(chord, up = true)
+
+                    else -> Unit
+                }
+            }
+            handler.postDelayed(
+                runnable,
+                (due - startOffsetMs).toLong().coerceAtLeast(0L)
+            )
+            strumRunnables += runnable
+        }
+    }
+
+    private fun cancelStrum() {
+        strumRunnables.forEach { handler.removeCallbacks(it) }
+        strumRunnables.clear()
+        highlightStrum(-1)
     }
 
     private fun togglePlayback() {
@@ -684,6 +901,9 @@ class SongActivity : AppCompatActivity() {
             return
         }
         playing = true
+        lastBarKey = null
+        cancelStrum()
+        if (drumPattern() != null) drumKit.load()
         playbackController.start(allSteps, startIndex, bpm)
         renderHeader()
     }
@@ -703,6 +923,9 @@ class SongActivity : AppCompatActivity() {
         playing = false
         if (::playbackController.isInitialized) playbackController.stop()
         if (::strumPlayer.isInitialized) strumPlayer.stop()
+        if (::drumKit.isInitialized) drumKit.stop()
+        cancelStrum()
+        lastBarKey = null
         audioSession.silence()
         if (::binding.isInitialized) renderHeader()
     }
@@ -924,7 +1147,7 @@ class SongActivity : AppCompatActivity() {
                 newChords.lastIndex
             )
             renderAll()
-            strum(chord)
+            strum(soundingChord(chord))
             scrollToActiveChord()
         }
     }
@@ -946,8 +1169,13 @@ class SongActivity : AppCompatActivity() {
     private fun editChord(stepIndex: Int) {
         val step = steps().getOrNull(stepIndex) ?: return
         stopPlayback()
+        val title = if ((currentSong()?.transpose ?: 0) != 0) {
+            getString(R.string.song_edit_original_key)
+        } else {
+            getString(R.string.song_chord_edit_title)
+        }
         chordPicker.show(
-            getString(R.string.song_chord_edit_title),
+            title,
             step.chord.rootPc,
             step.chord.quality,
             step.chord.bassPc,
@@ -973,7 +1201,7 @@ class SongActivity : AppCompatActivity() {
                 step.indexInBar
             )
             renderAll()
-            strum(chord)
+            strum(soundingChord(chord))
         }
     }
 
@@ -1054,7 +1282,7 @@ class SongActivity : AppCompatActivity() {
             targetIndex
         )
         renderAll()
-        strum(step.chord)
+        strum(soundingChord(step.chord))
     }
 
     private fun moveChord(stepIndex: Int, delta: Int) {
@@ -1081,6 +1309,170 @@ class SongActivity : AppCompatActivity() {
             step.barIndex,
             target
         )
+        renderAll()
+    }
+
+    private fun showCapoDialog() {
+        stopPlayback()
+        val current = currentSong() ?: return
+        val items = (Songbook.MIN_CAPO..Songbook.MAX_CAPO).map { capo ->
+            if (capo == 0) {
+                getString(R.string.song_capo_off)
+            } else {
+                getString(R.string.song_capo_value, capo)
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.song_capo_title)
+            .setSingleChoiceItems(items.toTypedArray(), current.capo) { dialog, which ->
+                updateCapo(which)
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun updateCapo(capo: Int) {
+        val current = currentSong() ?: return
+        stopPlayback()
+        updateSong(current.copy(capo = Songbook.normalizeCapo(capo)))
+        renderAll()
+    }
+
+    private fun showTransposeDialog() {
+        stopPlayback()
+        val current = currentSong() ?: return
+        val values = (Songbook.MIN_TRANSPOSE..Songbook.MAX_TRANSPOSE).toList()
+        val items = values.map { value ->
+            if (value == 0) {
+                getString(R.string.song_transpose_original)
+            } else {
+                signedTranspose(value)
+            }
+        }
+        val selected = values.indexOf(current.transpose)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.song_transpose_title)
+            .setSingleChoiceItems(items.toTypedArray(), selected) { dialog, which ->
+                updateTranspose(values[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun updateTranspose(transpose: Int) {
+        val current = currentSong() ?: return
+        stopPlayback()
+        updateSong(
+            current.copy(transpose = Songbook.normalizeTranspose(transpose))
+        )
+        renderAll()
+    }
+
+    private fun showMeterDialog() {
+        stopPlayback()
+        val current = currentSong() ?: return
+        val meters = SongMeter.values().toList()
+        val items = meters.map { it.label }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.song_meter_title)
+            .setSingleChoiceItems(
+                items.toTypedArray(),
+                meters.indexOf(current.meter)
+            ) { dialog, which ->
+                updateMeter(meters[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun updateMeter(meter: SongMeter) {
+        val current = currentSong() ?: return
+        stopPlayback()
+        val drum = current.drumPatternId
+            ?.takeIf { id -> DrumPatterns.forMeter(meter).any { it.id == id } }
+        val strum = current.strumPatternId
+            ?.takeIf { id -> StrumPatterns.forMeter(meter).any { it.id == id } }
+        updateSong(
+            current.copy(
+                meter = meter,
+                drumPatternId = drum,
+                strumPatternId = strum
+            )
+        )
+        renderAll()
+    }
+
+    private fun toggleDrums() {
+        val current = currentSong() ?: return
+        if (current.drumPatternId != null) {
+            setDrumPattern(null)
+        } else {
+            setDrumPattern(DrumPatterns.defaultFor(current.meter))
+        }
+    }
+
+    private fun showDrumPatternDialog() {
+        stopPlayback()
+        val current = currentSong() ?: return
+        val patterns = DrumPatterns.forMeter(current.meter)
+        val items = mutableListOf(getString(R.string.drums_off))
+        items.addAll(patterns.map { it.name })
+        val selected = patterns.indexOfFirst { it.id == current.drumPatternId } + 1
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.song_drums_title)
+            .setSingleChoiceItems(items.toTypedArray(), selected) { dialog, which ->
+                setDrumPattern(patterns.getOrNull(which - 1))
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun setDrumPattern(pattern: DrumPattern?) {
+        val current = currentSong() ?: return
+        stopPlayback()
+        updateSong(current.copy(drumPatternId = pattern?.id))
+        if (pattern != null) {
+            drumKit.load()
+        } else if (::drumKit.isInitialized) {
+            drumKit.stop()
+        }
+        renderAll()
+    }
+
+    private fun toggleStrum() {
+        val current = currentSong() ?: return
+        if (current.strumPatternId != null) {
+            setStrumPattern(null)
+        } else {
+            setStrumPattern(StrumPatterns.defaultFor(current.meter))
+        }
+    }
+
+    private fun showStrumPatternDialog() {
+        stopPlayback()
+        val current = currentSong() ?: return
+        val patterns = StrumPatterns.forMeter(current.meter)
+        val items = mutableListOf(getString(R.string.song_strum_off))
+        items.addAll(patterns.map { it.name })
+        val selected = patterns.indexOfFirst { it.id == current.strumPatternId } + 1
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.song_strum_title)
+            .setSingleChoiceItems(items.toTypedArray(), selected) { dialog, which ->
+                setStrumPattern(patterns.getOrNull(which - 1))
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun setStrumPattern(pattern: StrumPattern?) {
+        val current = currentSong() ?: return
+        stopPlayback()
+        updateSong(current.copy(strumPatternId = pattern?.id))
         renderAll()
     }
 
