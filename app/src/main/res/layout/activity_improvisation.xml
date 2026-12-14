@@ -95,6 +95,17 @@
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_settings"
                 app:tint="@color/icon_tint" />
+
+            <TextView
+                android:id="@+id/helpButton"
+                style="@style/ChipButton"
+                android:layout_width="44dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="@string/guide_help_description"
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp"
+                android:text="@string/guide_help_chip" />
         </LinearLayout>
 
         <LinearLayout

@@ -28,6 +28,20 @@ import apk.mavier.dguitar.presentation.common.NoteStep
 import apk.mavier.dguitar.presentation.common.SoundFontCatalog
 import apk.mavier.dguitar.presentation.common.SoundFontFamily
 import apk.mavier.dguitar.presentation.common.instrumentLabel
+import apk.mavier.dguitar.presentation.guide.GuideCatalog
+import apk.mavier.dguitar.presentation.guide.GuideDefinition
+import apk.mavier.dguitar.presentation.guide.GuideIds
+import apk.mavier.dguitar.presentation.guide.GuideLaunchPolicy
+import apk.mavier.dguitar.presentation.guide.GuideLaunchSource
+import apk.mavier.dguitar.presentation.guide.GuideStep
+import apk.mavier.dguitar.presentation.guide.StepId
+import apk.mavier.dguitar.presentation.guide.android.GuideUi
+import apk.mavier.dguitar.presentation.guide.android.Guides
+import apk.mavier.dguitar.presentation.guide.android.SettingsGuideProgressStore
+import apk.mavier.dguitar.presentation.guide.android.guideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.putGuideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.takeGuideRequest
+import apk.mavier.dguitar.presentation.guide.android.viewTarget
 import apk.mavier.dguitar.presentation.ui.FretboardView
 import apk.mavier.dguitar.presentation.ui.applySystemBarInsets
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -41,6 +55,8 @@ class CircleOfFifthsActivity : AppCompatActivity() {
     private lateinit var synth: GuitarSynth
     private lateinit var sequencePlayer: NoteSequencePlayer
     private lateinit var chordDialog: CircleChordDialog
+    private lateinit var guideProgress: SettingsGuideProgressStore
+    private lateinit var guideUi: GuideUi
 
     private val scheduler = HandlerScheduler()
     private val handler = Handler(Looper.getMainLooper())
@@ -63,6 +79,8 @@ class CircleOfFifthsActivity : AppCompatActivity() {
 
         val container = application as DependencyProvider
         settingsRepository = container.settingsRepository
+        guideProgress = SettingsGuideProgressStore(settingsRepository)
+        guideUi = Guides.attach(this, guideCatalog(), guideProgress)
         soundFontRepository = container.soundFontRepository
         circleUseCase = container.circleOfFifthsUseCase
 
@@ -78,10 +96,80 @@ class CircleOfFifthsActivity : AppCompatActivity() {
             playChord(rootPc, quality)
         }
 
+        binding.helpButton.setOnClickListener { replayGuide() }
         setupPlayers()
         setupListeners()
         loadSoundProfile()
         render()
+        startFirstRunGuide(savedInstanceState)
+    }
+
+    private fun guideCatalog(): GuideCatalog = GuideCatalog.of(
+        GuideDefinition(
+            id = GuideIds.CIRCLE_OF_FIFTHS,
+            steps = listOf(
+                GuideStep(
+                    id = StepId("wheel"),
+                    title = getString(R.string.guide_circle_wheel_title),
+                    body = getString(R.string.guide_circle_wheel_body),
+                    target = viewTarget({ binding.circleView }, paddingDp = 4f)
+                ),
+                GuideStep(
+                    id = StepId("mode"),
+                    title = getString(R.string.guide_circle_mode_title),
+                    body = getString(R.string.guide_circle_mode_body),
+                    target = viewTarget({ binding.modeButton })
+                ),
+                GuideStep(
+                    id = StepId("scale"),
+                    title = getString(R.string.guide_circle_scale_title),
+                    body = getString(R.string.guide_circle_scale_body),
+                    target = viewTarget({ binding.scaleNotes }, paddingDp = 4f)
+                ),
+                GuideStep(
+                    id = StepId("progressions"),
+                    title = getString(R.string.guide_circle_progressions_title),
+                    body = getString(R.string.guide_circle_progressions_body),
+                    target = viewTarget({ binding.progressionRow }, paddingDp = 4f)
+                ),
+                GuideStep(
+                    id = StepId("play"),
+                    title = getString(R.string.guide_circle_play_title),
+                    body = getString(R.string.guide_circle_play_body),
+                    target = viewTarget({ binding.playScaleButton })
+                )
+            )
+        )
+    )
+
+    private fun startFirstRunGuide(savedInstanceState: Bundle?) {
+        val restored = savedInstanceState?.guideSnapshot()
+            ?.let { guideUi.guides.restore(it) } == true
+        if (restored) return
+        val request = intent.takeGuideRequest()
+        if (request != null) {
+            guideUi.guides.start(request.guideId, request.source, GuideLaunchPolicy.Always)
+            return
+        }
+        if (savedInstanceState != null) return
+        guideUi.guides.start(
+            GuideIds.CIRCLE_OF_FIFTHS,
+            GuideLaunchSource.FirstRun,
+            GuideLaunchPolicy.OnlyIfUnseen
+        )
+    }
+
+    private fun replayGuide() {
+        guideUi.guides.start(
+            GuideIds.CIRCLE_OF_FIFTHS,
+            GuideLaunchSource.Manual,
+            GuideLaunchPolicy.Always
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putGuideSnapshot(guideUi.guides.snapshot())
     }
 
     override fun onResume() {
@@ -96,6 +184,7 @@ class CircleOfFifthsActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::guideUi.isInitialized) guideUi.close()
         super.onDestroy()
         handler.removeCallbacksAndMessages(null)
     }

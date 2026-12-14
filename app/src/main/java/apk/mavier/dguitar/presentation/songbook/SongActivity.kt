@@ -68,6 +68,20 @@ import apk.mavier.dguitar.presentation.common.SoundFontFamily
 import apk.mavier.dguitar.presentation.common.SoundProfileDialogController
 import apk.mavier.dguitar.presentation.common.instrumentLabel
 import apk.mavier.dguitar.presentation.common.soundProfileLabel
+import apk.mavier.dguitar.presentation.guide.GuideCatalog
+import apk.mavier.dguitar.presentation.guide.GuideDefinition
+import apk.mavier.dguitar.presentation.guide.GuideIds
+import apk.mavier.dguitar.presentation.guide.GuideLaunchPolicy
+import apk.mavier.dguitar.presentation.guide.GuideLaunchSource
+import apk.mavier.dguitar.presentation.guide.GuideStep
+import apk.mavier.dguitar.presentation.guide.StepId
+import apk.mavier.dguitar.presentation.guide.android.GuideUi
+import apk.mavier.dguitar.presentation.guide.android.Guides
+import apk.mavier.dguitar.presentation.guide.android.SettingsGuideProgressStore
+import apk.mavier.dguitar.presentation.guide.android.guideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.putGuideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.takeGuideRequest
+import apk.mavier.dguitar.presentation.guide.android.viewTarget
 import apk.mavier.dguitar.presentation.theme.ChordColorProvider
 import apk.mavier.dguitar.presentation.ui.applySystemBarInsets
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -85,6 +99,8 @@ class SongActivity : AppCompatActivity() {
     private lateinit var chordPicker: SongChordPickerDialog
     private lateinit var soundProfileDialog: SoundProfileDialogController
     private lateinit var importSoundFontLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var guideProgress: SettingsGuideProgressStore
+    private lateinit var guideUi: GuideUi
 
     private lateinit var tuning: Tuning
     private var useFlats = true
@@ -122,6 +138,8 @@ class SongActivity : AppCompatActivity() {
 
         val container = (application as DependencyProvider)
         settingsRepository = container.settingsRepository
+        guideProgress = SettingsGuideProgressStore(settingsRepository)
+        guideUi = Guides.attach(this, guideCatalog(), guideProgress)
         songbookRepository = container.songbookRepository
         strumPatternRepository = container.strumPatternRepository
         customStrumPatterns = strumPatternRepository.load()
@@ -176,6 +194,7 @@ class SongActivity : AppCompatActivity() {
         binding.optionsButton.setOnClickListener { showOptionsMenu(it) }
         binding.currentChord.setOnClickListener { previewActiveChord() }
         binding.listenChordButton.setOnClickListener { previewActiveChord() }
+        binding.helpButton.setOnClickListener { replayGuide() }
 
         audioSession = AudioSession(
             output = GuitarSynth(),
@@ -244,6 +263,75 @@ class SongActivity : AppCompatActivity() {
 
         registerBackToSongbook()
         renderAll()
+        startFirstRunGuide(savedInstanceState)
+    }
+
+    private fun guideCatalog(): GuideCatalog = GuideCatalog.of(
+        GuideDefinition(
+            id = GuideIds.SONG,
+            steps = listOf(
+                GuideStep(
+                    id = StepId("grid"),
+                    title = getString(R.string.guide_song_grid_title),
+                    body = getString(R.string.guide_song_grid_body),
+                    target = viewTarget({ binding.partsScroll }, paddingDp = 4f)
+                ),
+                GuideStep(
+                    id = StepId("chord"),
+                    title = getString(R.string.guide_song_chord_title),
+                    body = getString(R.string.guide_song_chord_body),
+                    target = viewTarget({ binding.currentChord })
+                ),
+                GuideStep(
+                    id = StepId("guide"),
+                    title = getString(R.string.guide_song_guide_title),
+                    body = getString(R.string.guide_song_guide_body),
+                    target = viewTarget({ binding.chordGuidePanel })
+                ),
+                GuideStep(
+                    id = StepId("tools"),
+                    title = getString(R.string.guide_song_tools_title),
+                    body = getString(R.string.guide_song_tools_body),
+                    target = viewTarget({ binding.songToolsRow }, paddingDp = 4f)
+                ),
+                GuideStep(
+                    id = StepId("play"),
+                    title = getString(R.string.guide_song_play_title),
+                    body = getString(R.string.guide_song_play_body),
+                    target = viewTarget({ binding.playButton })
+                )
+            )
+        )
+    )
+
+    private fun startFirstRunGuide(savedInstanceState: Bundle?) {
+        val restored = savedInstanceState?.guideSnapshot()
+            ?.let { guideUi.guides.restore(it) } == true
+        if (restored) return
+        val request = intent.takeGuideRequest()
+        if (request != null) {
+            guideUi.guides.start(request.guideId, request.source, GuideLaunchPolicy.Always)
+            return
+        }
+        if (savedInstanceState != null) return
+        guideUi.guides.start(
+            GuideIds.SONG,
+            GuideLaunchSource.FirstRun,
+            GuideLaunchPolicy.OnlyIfUnseen
+        )
+    }
+
+    private fun replayGuide() {
+        guideUi.guides.start(
+            GuideIds.SONG,
+            GuideLaunchSource.Manual,
+            GuideLaunchPolicy.Always
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putGuideSnapshot(guideUi.guides.snapshot())
     }
 
     override fun onResume() {
@@ -259,6 +347,7 @@ class SongActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::guideUi.isInitialized) guideUi.close()
         super.onDestroy()
         if (::playbackController.isInitialized) playbackController.stop()
         if (::strumPlayer.isInitialized) strumPlayer.stop()

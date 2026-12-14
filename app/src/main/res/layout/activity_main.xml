@@ -168,6 +168,15 @@
                 android:layout_marginEnd="8dp"
                 android:text="@string/chord_strings" />
 
+            <TextView
+                android:id="@+id/helpButton"
+                style="@style/ChipButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@string/guide_help_description"
+                android:text="@string/guide_help_chip" />
+
             <ImageView
                 android:id="@+id/settingsButton"
                 android:layout_width="48dp"

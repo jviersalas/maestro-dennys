@@ -9,7 +9,8 @@ class ModuleFlipCard(
     private val enabled: Boolean = true,
     private val onOpen: () -> Unit,
     private val onDisabled: () -> Unit = {},
-    private val onRevealed: (ModuleFlipCard) -> Unit = {}
+    private val onRevealed: (ModuleFlipCard) -> Unit = {},
+    private val onFlipStateChanged: (Boolean) -> Unit = {}
 ) {
 
     private var showingBack = false
@@ -48,6 +49,7 @@ class ModuleFlipCard(
 
     private fun flipToBack() {
         showingBack = true
+        onFlipStateChanged(true)
         onRevealed(this)
         binding.cardFront.animate()
             .rotationY(-HALF_TURN)
@@ -69,6 +71,7 @@ class ModuleFlipCard(
 
     private fun flipToFront() {
         showingBack = false
+        onFlipStateChanged(false)
         binding.cardBack.animate()
             .rotationY(HALF_TURN)
             .setDuration(HALF_DURATION_MS)

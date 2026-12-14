@@ -12,4 +12,8 @@ interface SettingsRepository {
     fun setOnboardingCompleted(completed: Boolean)
     fun loadGuidedFavoriteIds(): Set<String>
     fun saveGuidedFavoriteIds(ids: Set<String>)
+    fun isGuideSeen(guideId: String): Boolean
+    fun markGuideSeen(guideId: String)
+    fun clearGuideSeen(guideId: String)
+    fun clearAllGuides()
 }

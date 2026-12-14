@@ -53,6 +53,17 @@
             android:text="@string/auto" />
 
         <TextView
+            android:id="@+id/helpButton"
+            style="@style/ChipButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/guide_help_description"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:text="@string/guide_help_chip" />
+
+        <TextView
             android:id="@+id/closeButton"
             style="@style/ChipButton"
             android:layout_width="wrap_content"

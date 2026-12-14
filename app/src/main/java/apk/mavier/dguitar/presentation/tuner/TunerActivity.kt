@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import apk.mavier.dguitar.core.audio.PitchAnalyzer
 import apk.mavier.dguitar.core.audio.PitchDetector
 import apk.mavier.dguitar.databinding.ActivityTunerBinding
+import apk.mavier.dguitar.domain.di.DependencyProvider
 import apk.mavier.dguitar.domain.model.Pitch
 import apk.mavier.dguitar.domain.model.TunerCentsSmoother
 import apk.mavier.dguitar.domain.model.TunerGuidance
@@ -26,6 +27,20 @@ import apk.mavier.dguitar.domain.model.TunerMath
 import apk.mavier.dguitar.domain.model.TunerTargetLock
 import apk.mavier.dguitar.domain.model.TunerTargetResolver
 import apk.mavier.dguitar.domain.model.Tunings
+import apk.mavier.dguitar.presentation.guide.GuideCatalog
+import apk.mavier.dguitar.presentation.guide.GuideDefinition
+import apk.mavier.dguitar.presentation.guide.GuideIds
+import apk.mavier.dguitar.presentation.guide.GuideLaunchPolicy
+import apk.mavier.dguitar.presentation.guide.GuideLaunchSource
+import apk.mavier.dguitar.presentation.guide.GuideStep
+import apk.mavier.dguitar.presentation.guide.StepId
+import apk.mavier.dguitar.presentation.guide.android.GuideUi
+import apk.mavier.dguitar.presentation.guide.android.Guides
+import apk.mavier.dguitar.presentation.guide.android.SettingsGuideProgressStore
+import apk.mavier.dguitar.presentation.guide.android.guideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.putGuideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.takeGuideRequest
+import apk.mavier.dguitar.presentation.guide.android.viewTarget
 import apk.mavier.dguitar.presentation.theme.NoteColorProvider
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -42,6 +57,8 @@ class TunerActivity : AppCompatActivity() {
     }
 
     private lateinit var binding: ActivityTunerBinding
+    private lateinit var guideProgress: SettingsGuideProgressStore
+    private lateinit var guideUi: GuideUi
     private val detector = PitchDetector()
     private val stringButtons = mutableListOf<TextView>()
 
@@ -61,6 +78,10 @@ class TunerActivity : AppCompatActivity() {
         setContentView(binding.root)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        val settingsRepository = (application as DependencyProvider).settingsRepository
+        guideProgress = SettingsGuideProgressStore(settingsRepository)
+        guideUi = Guides.attach(this, guideCatalog(), guideProgress)
+
         tuning = Tunings.all.getOrElse(intent.getIntExtra(EXTRA_TUNING, 0)) { Tunings.STANDARD }
         useFlats = intent.getBooleanExtra(EXTRA_FLATS, false)
 
@@ -74,6 +95,7 @@ class TunerActivity : AppCompatActivity() {
         binding.autoButton.setOnClickListener { startOver() }
         binding.restartButton.setOnClickListener { startOver() }
         binding.permissionButton.setOnClickListener { requestAudioPermission() }
+        binding.helpButton.setOnClickListener { replayGuide() }
 
         buildStringButtons()
         updateStringButtons()
@@ -85,6 +107,69 @@ class TunerActivity : AppCompatActivity() {
         } else {
             requestAudioPermission()
         }
+        startFirstRunGuide(savedInstanceState)
+    }
+
+    private fun guideCatalog(): GuideCatalog = GuideCatalog.of(
+        GuideDefinition(
+            id = GuideIds.TUNER,
+            steps = listOf(
+                GuideStep(
+                    id = StepId("gauge"),
+                    title = getString(R.string.guide_tuner_gauge_title),
+                    body = getString(R.string.guide_tuner_gauge_body),
+                    target = viewTarget({ binding.gauge })
+                ),
+                GuideStep(
+                    id = StepId("strings"),
+                    title = getString(R.string.guide_tuner_strings_title),
+                    body = getString(R.string.guide_tuner_strings_body),
+                    target = viewTarget({ binding.stringRow }, paddingDp = 4f)
+                ),
+                GuideStep(
+                    id = StepId("restart"),
+                    title = getString(R.string.guide_tuner_restart_title),
+                    body = getString(R.string.guide_tuner_restart_body),
+                    target = viewTarget({ binding.restartButton })
+                ),
+                GuideStep(
+                    id = StepId("auto"),
+                    title = getString(R.string.guide_tuner_auto_title),
+                    body = getString(R.string.guide_tuner_auto_body),
+                    target = viewTarget({ binding.autoButton })
+                )
+            )
+        )
+    )
+
+    private fun startFirstRunGuide(savedInstanceState: Bundle?) {
+        val restored = savedInstanceState?.guideSnapshot()
+            ?.let { guideUi.guides.restore(it) } == true
+        if (restored) return
+        val request = intent.takeGuideRequest()
+        if (request != null) {
+            guideUi.guides.start(request.guideId, request.source, GuideLaunchPolicy.Always)
+            return
+        }
+        if (savedInstanceState != null) return
+        guideUi.guides.start(
+            GuideIds.TUNER,
+            GuideLaunchSource.FirstRun,
+            GuideLaunchPolicy.OnlyIfUnseen
+        )
+    }
+
+    private fun replayGuide() {
+        guideUi.guides.start(
+            GuideIds.TUNER,
+            GuideLaunchSource.Manual,
+            GuideLaunchPolicy.Always
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putGuideSnapshot(guideUi.guides.snapshot())
     }
 
     override fun onResume() {
@@ -102,6 +187,7 @@ class TunerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::guideUi.isInitialized) guideUi.close()
         super.onDestroy()
         detector.stop()
     }

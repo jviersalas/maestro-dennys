@@ -486,4 +486,114 @@
     <string name="scale_family_bebop_symmetric">Bebop y simétricas</string>
     <string name="scale_family_altered">Alteradas y derivadas</string>
     <string name="scale_family_exotic">Exóticas y étnicas</string>
+
+    <!-- Guías de onboarding -->
+    <string name="guide_help_chip">?</string>
+    <string name="guide_help_description">Ver guía de esta pantalla</string>
+    <string name="guide_next">Siguiente</string>
+    <string name="guide_done">¡Listo!</string>
+    <string name="guide_skip">Saltar</string>
+    <string name="guide_step_counter">Paso %1$d de %2$d</string>
+    <string name="guide_replay_all">Volver a ver las guías</string>
+
+    <string name="guide_home_pulse_hint">Toca una portada para descubrir</string>
+    <string name="guide_home_cards_title">Explora los módulos</string>
+    <string name="guide_home_cards_body">Toca una portada para girarla y leer qué hace. Pulsa Abrir para entrar.</string>
+    <string name="guide_home_instrument_title">Cambia de instrumento</string>
+    <string name="guide_home_instrument_body">Alterna entre guitarra y bajo cuando quieras.</string>
+    <string name="guide_home_help_title">Repite la guía</string>
+    <string name="guide_home_help_body">Toca ? en cualquier módulo para volver a ver su guía.</string>
+
+    <string name="guide_chords_root_title">Nota raíz</string>
+    <string name="guide_chords_root_body">Toca este botón para cambiar la nota fundamental del acorde.</string>
+    <string name="guide_chords_picker_title">Elige el acorde</string>
+    <string name="guide_chords_picker_body">Cambia entre mayor, menor, séptimas y más familias de acordes.</string>
+    <string name="guide_chords_strum_title">Escucha el acorde</string>
+    <string name="guide_chords_strum_body">Pulsa Púa para tocar todas sus notas. Mantén pulsado para practicar rasgueos.</string>
+    <string name="guide_chords_strings_title">Cuerdas visibles</string>
+    <string name="guide_chords_strings_body">Limita el mástil a las cuerdas que quieras para ver otros voicings.</string>
+    <string name="guide_chords_fretboard_title">Explora el mástil</string>
+    <string name="guide_chords_fretboard_body">Toca cualquier nota del mástil para escucharla.</string>
+
+    <string name="guide_scales_root_title">Tónica de la escala</string>
+    <string name="guide_scales_root_body">Toca para elegir la nota inicial de la escala.</string>
+    <string name="guide_scales_picker_title">Elige la escala</string>
+    <string name="guide_scales_picker_body">Explora familias, modos y escalas exóticas con su vista previa.</string>
+    <string name="guide_scales_sequence_title">Escucha la secuencia</string>
+    <string name="guide_scales_sequence_body">Reproduce la escala subiendo y bajando.</string>
+    <string name="guide_scales_guided_title">Progresiones guiadas</string>
+    <string name="guide_scales_guided_body">Practica progresiones típicas con metrónomo y escala sugerida.</string>
+    <string name="guide_scales_fretboard_title">Explora el mástil</string>
+    <string name="guide_scales_fretboard_body">Toca las notas para escucharlas; el patrón CAGED se marca en azul.</string>
+
+    <string name="guide_guided_key_title">Tonalidad</string>
+    <string name="guide_guided_key_body">Elige la tonalidad en la que quieres practicar la progresión.</string>
+    <string name="guide_guided_style_title">Filtra por estilo</string>
+    <string name="guide_guided_style_body">Muestra solo rock, pop, blues, jazz… o tus favoritas.</string>
+    <string name="guide_guided_loop_title">Repite la progresión</string>
+    <string name="guide_guided_loop_body">Activa Loop para que vuelva a empezar al terminar.</string>
+    <string name="guide_guided_practice_title">Practica</string>
+    <string name="guide_guided_practice_body">Toca Practicar en cualquier progresión para cargarla en Improvisación.</string>
+
+    <string name="guide_improv_play_title">Reproduce la progresión</string>
+    <string name="guide_improv_play_body">Pulsa Play para escuchar el arpegio sobre la progresión.</string>
+    <string name="guide_improv_tempo_title">Tempo</string>
+    <string name="guide_improv_tempo_body">Toca el número para ajustar los BPM entre 40 y 220.</string>
+    <string name="guide_improv_drums_title">Batería</string>
+    <string name="guide_improv_drums_body">Activa un patrón de batería pop/rock o elige Sin batería.</string>
+    <string name="guide_improv_options_title">Opciones</string>
+    <string name="guide_improv_options_body">Cambia la progresión, la tónica, la escala, las capas y las cuerdas.</string>
+    <string name="guide_improv_fretboard_title">Practica en el mástil</string>
+    <string name="guide_improv_fretboard_body">Toca el mástil para escuchar cada nota mientras suena la progresión.</string>
+
+    <string name="guide_songbook_search_title">Busca canciones</string>
+    <string name="guide_songbook_search_body">Escribe un título o artista para encontrarla.</string>
+    <string name="guide_songbook_filter_title">Filtra tu cancionero</string>
+    <string name="guide_songbook_filter_body">Cambia entre Todas, Favoritas y Recientes.</string>
+    <string name="guide_songbook_new_title">Añade canciones</string>
+    <string name="guide_songbook_new_body">Crea una canción nueva o importa archivos .MDennys.</string>
+    <string name="guide_songbook_list_title">Tus canciones</string>
+    <string name="guide_songbook_list_body">Toca una canción para abrirla; mantén pulsado para renombrarla o eliminarla.</string>
+
+    <string name="guide_song_grid_title">Cuadrícula de compases</string>
+    <string name="guide_song_grid_body">Cada fila es un compás. Toca un acorde para ver su guía.</string>
+    <string name="guide_song_chord_title">Acorde actual</string>
+    <string name="guide_song_chord_body">Tócalo para escuchar el acorde que suena.</string>
+    <string name="guide_song_guide_title">Guía de acorde</string>
+    <string name="guide_song_guide_body">Aquí ves el diagrama, las notas y el capo del acorde actual.</string>
+    <string name="guide_song_tools_title">Ajustes de la canción</string>
+    <string name="guide_song_tools_body">Cambia capo, tono, compás, batería y rasgueo.</string>
+    <string name="guide_song_play_title">Reproduce la canción</string>
+    <string name="guide_song_play_body">Pulsa Play para escuchar acordes, batería y rasgueo.</string>
+
+    <string name="guide_circle_wheel_title">Rueda de tonalidades</string>
+    <string name="guide_circle_wheel_body">Toca una tonalidad para escucharla; mantén pulsado para ver sus notas.</string>
+    <string name="guide_circle_mode_title">Mayor o menor</string>
+    <string name="guide_circle_mode_body">Cambia entre la tonalidad mayor y su relativa menor.</string>
+    <string name="guide_circle_scale_title">Escala y acordes</string>
+    <string name="guide_circle_scale_body">Toca una nota o un acorde diatónico para escucharlo.</string>
+    <string name="guide_circle_progressions_title">Progresiones</string>
+    <string name="guide_circle_progressions_body">Toca una progresión para oírla en la tonalidad actual.</string>
+    <string name="guide_circle_play_title">Escucha</string>
+    <string name="guide_circle_play_body">Reproduce la escala o la progresión completa.</string>
+
+    <string name="guide_modulation_wheel_title">Rueda de tonalidades</string>
+    <string name="guide_modulation_wheel_body">Toca una tonalidad para escucharla y mantén pulsado para ver sus notas.</string>
+    <string name="guide_modulation_route_title">Ruta</string>
+    <string name="guide_modulation_route_body">Elige tonalidad de origen y destino para ver cómo se conectan.</string>
+    <string name="guide_modulation_bridge_title">Puente</string>
+    <string name="guide_modulation_bridge_body">Escucha los acordes que unen las dos tonalidades.</string>
+    <string name="guide_modulation_practice_title">Práctica</string>
+    <string name="guide_modulation_practice_body">Compara las cadencias y pon a prueba tu oído.</string>
+    <string name="guide_modulation_next_title">Avanza paso a paso</string>
+    <string name="guide_modulation_next_body">Usa Siguiente para recorrer el módulo o volver a empezar.</string>
+
+    <string name="guide_tuner_gauge_title">Indicador de afinación</string>
+    <string name="guide_tuner_gauge_body">La aguja te dice si la cuerda está baja, alta o en tono.</string>
+    <string name="guide_tuner_strings_title">Cuerdas</string>
+    <string name="guide_tuner_strings_body">Toca una cuerda para afinarla en modo manual o deja que se detecte sola.</string>
+    <string name="guide_tuner_restart_title">Empezar de nuevo</string>
+    <string name="guide_tuner_restart_body">Reinicia la detección automática cuando quieras.</string>
+    <string name="guide_tuner_auto_title">Modo automático</string>
+    <string name="guide_tuner_auto_body">Auto detecta la cuerda más cercana. Toca una cuerda para cambiarla a manual.</string>
 </resources>

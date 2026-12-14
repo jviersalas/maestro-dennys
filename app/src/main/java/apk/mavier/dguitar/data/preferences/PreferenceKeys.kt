@@ -50,4 +50,5 @@ internal object PreferenceKeys {
 
     const val GUIDED_FAVORITES = "guided_favorites"
     const val STRUM_PATTERNS = "strum_patterns"
+    const val SEEN_GUIDES = "seen_guides"
 }

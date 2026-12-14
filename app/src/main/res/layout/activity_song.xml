@@ -104,6 +104,17 @@
             android:src="@drawable/ic_play_stop"
             app:tint="@color/white" />
 
+        <TextView
+            android:id="@+id/helpButton"
+            style="@style/ChipButton"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:contentDescription="@string/guide_help_description"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:text="@string/guide_help_chip" />
+
         <ImageButton
             android:id="@+id/optionsButton"
             android:layout_width="48dp"
