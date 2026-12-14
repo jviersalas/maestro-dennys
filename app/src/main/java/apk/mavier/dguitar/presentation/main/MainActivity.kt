@@ -3,6 +3,7 @@ package apk.mavier.dguitar.presentation.main
 import apk.mavier.dguitar.R
 
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -12,9 +13,15 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
+import android.view.Gravity
 import android.view.Menu
 import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
@@ -24,13 +31,17 @@ import androidx.core.view.WindowCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import apk.mavier.dguitar.core.audio.GuitarSynth
 import apk.mavier.dguitar.databinding.ActivityMainBinding
+import apk.mavier.dguitar.databinding.DialogScalePickerBinding
 import apk.mavier.dguitar.domain.di.DependencyProvider
 import apk.mavier.dguitar.domain.model.ChordTheory
 import apk.mavier.dguitar.domain.model.FretboardConfig
 import apk.mavier.dguitar.domain.model.HarmonicChord
 import apk.mavier.dguitar.domain.model.Pitch
+import apk.mavier.dguitar.domain.model.ScaleFamilies
+import apk.mavier.dguitar.domain.model.ScaleFamily
 import apk.mavier.dguitar.domain.model.Scales
 import apk.mavier.dguitar.domain.model.SequencePositions
+import apk.mavier.dguitar.domain.model.SingleStringScale
 import apk.mavier.dguitar.domain.model.SoundProfile
 import apk.mavier.dguitar.domain.model.SongChord
 import apk.mavier.dguitar.domain.model.SongMeter
@@ -669,16 +680,144 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showScaleDialog() {
-        val labels = Scales.all.map { it.name }.toTypedArray()
-        val checked = Scales.all.indexOf(config.scale).coerceAtLeast(0)
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Escala")
-            .setSingleChoiceItems(labels, checked) { dialog, which ->
-                dialog.dismiss()
-                updateConfig(config.copy(scale = Scales.all[which]))
+        val dialogBinding = DialogScalePickerBinding.inflate(layoutInflater)
+        val density = resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density).toInt()
+        var pendingScale = config.scale
+        var selectedFamily: ScaleFamily? = null
+
+        val previewStringIndex = SingleStringScale.defaultStringIndex(config.tuning)
+        val previewString = config.tuning.strings.getOrNull(previewStringIndex)
+            ?: config.tuning.strings.firstOrNull()
+
+        fun refreshPreview() {
+            val strip = dialogBinding.scalePickerStrip
+            strip.rootPc = config.rootPc
+            strip.scale = pendingScale
+            previewString?.let { strip.openMidi = it.openMidi }
+            strip.useFlats = config.useFlats
+            strip.colorsEnabled = config.colorsEnabled
+            dialogBinding.scalePickerSubtitle.text = getString(
+                R.string.scale_picker_subtitle,
+                Pitch.name(config.rootPc, config.useFlats),
+                pendingScale.name
+            )
+            dialogBinding.scalePickerFormula.text = pendingScale.formula
+            val labels = previewString?.let { string ->
+                SingleStringScale.positions(config.rootPc, pendingScale, string.openMidi)
+            }.orEmpty().joinToString(" ") { it.label }
+            strip.contentDescription = getString(
+                R.string.scale_picker_strip_description,
+                pendingScale.name,
+                labels
+            )
+        }
+
+        fun familyLabel(family: ScaleFamily?): String = getString(
+            when (family) {
+                null -> R.string.scale_family_all
+                ScaleFamily.PENTATONIC_BLUES -> R.string.scale_family_pentatonic_blues
+                ScaleFamily.MAJOR_MINOR -> R.string.scale_family_major_minor
+                ScaleFamily.MODES -> R.string.scale_family_modes
+                ScaleFamily.BEBOP_SYMMETRIC -> R.string.scale_family_bebop_symmetric
+                ScaleFamily.ALTERED_DERIVED -> R.string.scale_family_altered
+                ScaleFamily.EXOTIC -> R.string.scale_family_exotic
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        )
+
+        val familyChips = ArrayList<Pair<ScaleFamily?, TextView>>()
+        var checkedRadio: RadioButton? = null
+
+        fun renderFamilyChips() {
+            for ((family, chip) in familyChips) {
+                chip.isSelected = family == selectedFamily
+            }
+        }
+
+        fun renderScaleList() {
+            dialogBinding.scalePickerOptions.removeAllViews()
+            checkedRadio = null
+            for (scale in ScaleFamilies.scales(selectedFamily)) {
+                val radio = RadioButton(this).apply {
+                    id = View.generateViewId()
+                    text = scale.name
+                    textSize = 14f
+                    setTextColor(getColor(R.color.text_primary))
+                    minHeight = dp(42)
+                    isChecked = scale == pendingScale
+                    contentDescription = getString(
+                        R.string.scale_picker_option_description,
+                        scale.name,
+                        scale.formula
+                    )
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) {
+                            pendingScale = scale
+                            refreshPreview()
+                        }
+                    }
+                }
+                if (scale == pendingScale) checkedRadio = radio
+                dialogBinding.scalePickerOptions.addView(
+                    radio,
+                    RadioGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
+            }
+            dialogBinding.scalePickerScroll.scrollTo(0, 0)
+        }
+
+        val families = listOf<ScaleFamily?>(null) + ScaleFamilies.all
+        for (family in families) {
+            val chip = TextView(this).apply {
+                text = familyLabel(family)
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                minHeight = dp(36)
+                setTextColor(getColor(R.color.text_primary))
+                setBackgroundResource(R.drawable.bg_chip)
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+                setOnClickListener {
+                    selectedFamily = family
+                    renderFamilyChips()
+                    renderScaleList()
+                }
+            }
+            familyChips.add(family to chip)
+            dialogBinding.scalePickerFamilyRow.addView(chip)
+        }
+
+        refreshPreview()
+        renderFamilyChips()
+        renderScaleList()
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .setPositiveButton(R.string.scale_picker_continue) { _, _ ->
+                if (pendingScale != config.scale) {
+                    updateConfig(config.copy(scale = pendingScale))
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            val checked = checkedRadio ?: return@setOnShowListener
+            dialogBinding.scalePickerScroll.post {
+                val target = (checked.top - dialogBinding.scalePickerScroll.height / 3)
+                    .coerceAtLeast(0)
+                dialogBinding.scalePickerScroll.scrollTo(0, target)
+            }
+        }
+        dialog.show()
     }
 
     private fun showTuningMenu(anchor: View) {

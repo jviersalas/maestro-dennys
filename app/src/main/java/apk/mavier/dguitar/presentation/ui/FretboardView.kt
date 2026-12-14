@@ -31,10 +31,13 @@ import apk.mavier.dguitar.domain.model.SelectedStringChordFinder
 import apk.mavier.dguitar.domain.model.StringChordVoicing
 import apk.mavier.dguitar.presentation.theme.NoteColorProvider
 import apk.mavier.dguitar.domain.model.Pitch
+import apk.mavier.dguitar.domain.model.ScalePatternOutline
 import apk.mavier.dguitar.domain.model.ViewMode
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 class FretboardView @JvmOverloads constructor(
@@ -190,6 +193,13 @@ class FretboardView @JvmOverloads constructor(
         strokeWidth = dp(2.6f)
         alpha = 185
     }
+    private val patternOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = dp(3f)
+        color = 0xFF2F8BFF.toInt()
+    }
 
     private val scroller = OverScroller(context)
     private val velocityTracker = VelocityTracker.obtain()
@@ -206,6 +216,7 @@ class FretboardView @JvmOverloads constructor(
     private val segmentPath = Path()
     private val starPath = Path()
     private val improvPath = Path()
+    private val patternOutlinePath = Path()
     private val boardRect = RectF()
     private val ringRect = RectF()
     private val badgeRect = RectF()
@@ -461,6 +472,7 @@ class FretboardView @JvmOverloads constructor(
             model,
             if (selectedMode) stringSelection else null
         )
+        drawScalePatternOutline(canvas, model)
 
         for (fret in 1..FRET_COUNT) {
             val x = cellCenterX(fret)
@@ -506,6 +518,118 @@ class FretboardView @JvmOverloads constructor(
         }
         starPath.close()
         canvas.drawPath(starPath, paint)
+    }
+
+    private fun drawScalePatternOutline(canvas: Canvas, model: FretboardRenderModel) {
+        if (config.mode != ViewMode.SCALE || stringSelection != null) return
+        val occurrence = model.selectedOccurrences.firstOrNull() ?: return
+        ensureGeometry()
+        val stringCount = stringYs.size
+        if (stringCount == 0 || fretWidth <= 0f) return
+
+        val bounds = ScalePatternOutline.bounds(
+            tuning = config.tuning,
+            rootPc = config.rootPc,
+            scale = config.scale,
+            occurrence = occurrence,
+            maxFret = FRET_COUNT
+        )
+        if (bounds.isEmpty()) return
+
+        val leftFret = IntArray(stringCount) { -1 }
+        val rightFret = IntArray(stringCount) { -1 }
+        for (bound in bounds) {
+            if (bound.stringIndex in 0 until stringCount) {
+                leftFret[bound.stringIndex] = bound.minFret
+                rightFret[bound.stringIndex] = bound.maxFret
+            }
+        }
+        for (index in 1 until stringCount) {
+            if (leftFret[index] < 0 && leftFret[index - 1] >= 0) {
+                leftFret[index] = leftFret[index - 1]
+                rightFret[index] = rightFret[index - 1]
+            }
+        }
+        for (index in stringCount - 2 downTo 0) {
+            if (leftFret[index] < 0 && leftFret[index + 1] >= 0) {
+                leftFret[index] = leftFret[index + 1]
+                rightFret[index] = rightFret[index + 1]
+            }
+        }
+        if (leftFret.any { it < 0 }) return
+
+        val pad = noteRadius + dp(5f)
+        val leftX = FloatArray(stringCount)
+        val rightX = FloatArray(stringCount)
+        for (index in 0 until stringCount) {
+            leftX[index] = cellCenterX(leftFret[index]) - pad
+            rightX[index] = cellCenterX(rightFret[index]) + pad
+        }
+        val topEdge = stringYs[0] - pad
+        val bottomEdge = stringYs[stringCount - 1] + pad
+
+        val capacity = stringCount * 4 + 2
+        val xs = FloatArray(capacity)
+        val ys = FloatArray(capacity)
+        var size = 0
+
+        fun addPoint(x: Float, y: Float) {
+            if (size > 0 &&
+                abs(xs[size - 1] - x) < 0.5f &&
+                abs(ys[size - 1] - y) < 0.5f
+            ) {
+                return
+            }
+            if (size >= capacity) return
+            xs[size] = x
+            ys[size] = y
+            size++
+        }
+
+        addPoint(rightX[0], topEdge)
+        for (index in 0 until stringCount - 1) {
+            val midY = (stringYs[index] + stringYs[index + 1]) / 2f
+            addPoint(rightX[index], midY)
+            addPoint(rightX[index + 1], midY)
+        }
+        addPoint(rightX[stringCount - 1], bottomEdge)
+        addPoint(leftX[stringCount - 1], bottomEdge)
+        for (index in stringCount - 2 downTo 0) {
+            val midY = (stringYs[index] + stringYs[index + 1]) / 2f
+            addPoint(leftX[index + 1], midY)
+            addPoint(leftX[index], midY)
+        }
+        addPoint(leftX[0], topEdge)
+        if (size < 3) return
+
+        val maxRadius = dp(10f)
+        patternOutlinePath.reset()
+        for (index in 0 until size) {
+            val prev = (index - 1 + size) % size
+            val next = (index + 1) % size
+            val cx = xs[index]
+            val cy = ys[index]
+            val inDx = xs[prev] - cx
+            val inDy = ys[prev] - cy
+            val outDx = xs[next] - cx
+            val outDy = ys[next] - cy
+            val inLength = hypot(inDx.toDouble(), inDy.toDouble()).toFloat()
+            val outLength = hypot(outDx.toDouble(), outDy.toDouble()).toFloat()
+            if (inLength <= 0.01f || outLength <= 0.01f) continue
+            val radius = min(maxRadius, min(inLength, outLength) / 2f)
+            val startX = cx + inDx / inLength * radius
+            val startY = cy + inDy / inLength * radius
+            val endX = cx + outDx / outLength * radius
+            val endY = cy + outDy / outLength * radius
+            if (index == 0) {
+                patternOutlinePath.moveTo(startX, startY)
+            } else {
+                patternOutlinePath.lineTo(startX, startY)
+            }
+            patternOutlinePath.quadTo(cx, cy, endX, endY)
+        }
+        patternOutlinePath.close()
+        canvas.drawPath(patternOutlinePath, patternOutlinePaint)
     }
 
     private fun patternSegments(): List<PatternSegment> {

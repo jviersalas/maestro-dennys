@@ -19,9 +19,12 @@ import apk.mavier.dguitar.core.audio.PitchAnalyzer
 import apk.mavier.dguitar.core.audio.PitchDetector
 import apk.mavier.dguitar.databinding.ActivityTunerBinding
 import apk.mavier.dguitar.domain.model.Pitch
+import apk.mavier.dguitar.domain.model.TunerGuidance
+import apk.mavier.dguitar.domain.model.TunerGuidanceResolver
 import apk.mavier.dguitar.domain.model.TunerMath
 import apk.mavier.dguitar.domain.model.TunerTargetResolver
 import apk.mavier.dguitar.domain.model.Tunings
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class TunerActivity : AppCompatActivity() {
@@ -66,17 +69,8 @@ class TunerActivity : AppCompatActivity() {
         }
 
         binding.closeButton.setOnClickListener { finish() }
-        binding.autoButton.setOnClickListener {
-            selectedStringIndex = null
-            autoStringIndex = null
-            lastTargetIndex = null
-            smoothedFrequency = null
-            stableSince = 0L
-            isStable = false
-            binding.inTuneBadge.visibility = View.INVISIBLE
-            updateStringButtons()
-            binding.statusText.text = getString(R.string.automatic)
-        }
+        binding.autoButton.setOnClickListener { startOver() }
+        binding.restartButton.setOnClickListener { startOver() }
         binding.permissionButton.setOnClickListener { requestAudioPermission() }
 
         buildStringButtons()
@@ -178,16 +172,17 @@ class TunerActivity : AppCompatActivity() {
                 setOnClickListener {
                     if (selectedStringIndex == index) {
                         selectedStringIndex = null
+                        binding.statusText.text = getString(R.string.automatic)
                     } else {
                         selectedStringIndex = index
                         binding.noteText.text = string.name(useFlats)
                         binding.noteText.setTextColor(getColor(R.color.text_primary))
-                        binding.hzText.text = getString(R.string.hz_placeholder)
                         binding.centsText.text = getString(R.string.cents_placeholder)
                         binding.centsText.setTextColor(getColor(R.color.text_secondary))
                         binding.statusText.text =
                             getString(R.string.string_status, string.name(useFlats))
                     }
+                    binding.guidanceText.text = ""
                     autoStringIndex = null
                     lastTargetIndex = null
                     smoothedFrequency = null
@@ -220,10 +215,35 @@ class TunerActivity : AppCompatActivity() {
         binding.inTuneBadge.visibility = View.INVISIBLE
         binding.noteText.text = getString(R.string.note_placeholder)
         binding.noteText.setTextColor(getColor(R.color.text_primary))
-        binding.hzText.text = getString(R.string.hz_placeholder)
+        binding.guidanceText.text = ""
         binding.centsText.text = getString(R.string.cents_placeholder)
         binding.centsText.setTextColor(getColor(R.color.text_secondary))
         binding.gauge.updateReading(0f, false)
+    }
+
+    private fun startOver() {
+        selectedStringIndex = null
+        autoStringIndex = null
+        lastTargetIndex = null
+        smoothedFrequency = null
+        lastValidReadingAt = 0L
+        stableSince = 0L
+        isStable = false
+        binding.inTuneBadge.visibility = View.INVISIBLE
+        binding.noteText.text = getString(R.string.note_placeholder)
+        binding.noteText.setTextColor(getColor(R.color.text_primary))
+        binding.guidanceText.text = ""
+        binding.centsText.text = getString(R.string.cents_placeholder)
+        binding.centsText.setTextColor(getColor(R.color.text_secondary))
+        binding.gauge.reset()
+        binding.statusText.text = getString(R.string.automatic)
+        updateStringButtons()
+    }
+
+    private fun guidanceColor(cents: Double): Int = when {
+        abs(cents) <= 5.0 -> getColor(R.color.success)
+        abs(cents) <= 20.0 -> getColor(R.color.circle_active)
+        else -> getColor(R.color.danger)
     }
 
     private fun handlePitch(result: PitchAnalyzer.Result?) {
@@ -265,14 +285,20 @@ class TunerActivity : AppCompatActivity() {
         }
         isStable = inTune && stableSince != 0L && now - stableSince >= STABLE_DURATION_MS
 
+        val accent = guidanceColor(cents)
         binding.noteText.text = targetString.name(useFlats)
         binding.noteText.setTextColor(if (isStable) getColor(R.color.success) else getColor(R.color.text_primary))
-        binding.hzText.text = TunerMath.formatFrequency(smoothed)
+        binding.guidanceText.text = when (TunerGuidanceResolver.resolve(cents)) {
+            TunerGuidance.TUNE_UP -> getString(R.string.tuner_tune_up)
+            TunerGuidance.TUNE_DOWN -> getString(R.string.tuner_tune_down)
+            TunerGuidance.IN_TUNE -> getString(R.string.tuner_in_tune_hint)
+        }
+        binding.guidanceText.setTextColor(accent)
         binding.centsText.text = TunerMath.formatCents(cents)
-        binding.centsText.setTextColor(if (inTune) getColor(R.color.success) else getColor(R.color.text_secondary))
+        binding.centsText.setTextColor(accent)
         binding.inTuneBadge.visibility = if (isStable) View.VISIBLE else View.INVISIBLE
         binding.statusText.text = if (selectedStringIndex == null) {
-            getString(R.string.automatic)
+            getString(R.string.tuner_auto_status, targetString.name(useFlats))
         } else {
             getString(R.string.string_status, targetString.name(useFlats))
         }
@@ -301,7 +327,7 @@ class TunerActivity : AppCompatActivity() {
         isStable = false
         binding.inTuneBadge.visibility = View.INVISIBLE
         binding.gauge.updateReading(0f, false)
-        binding.hzText.text = getString(R.string.hz_placeholder)
+        binding.guidanceText.text = ""
         binding.centsText.text = getString(R.string.cents_placeholder)
         binding.centsText.setTextColor(getColor(R.color.text_secondary))
         val manualNote = selectedStringIndex?.let { tuning.strings.getOrNull(it)?.name(useFlats) }

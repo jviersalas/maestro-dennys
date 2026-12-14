@@ -130,11 +130,15 @@
     <string name="close">Cerrar</string>
     <string name="tuner_gauge_description">Medidor de afinación</string>
     <string name="in_tune">✓ EN TONO</string>
-    <string name="hz_placeholder">Hz —</string>
     <string name="note_placeholder">—</string>
     <string name="cents_placeholder">— cents</string>
     <string name="listening">Escuchando…</string>
     <string name="enable_microphone">Activar micrófono</string>
+    <string name="tuner_tune_up">↑ Sube</string>
+    <string name="tuner_tune_down">↓ Baja</string>
+    <string name="tuner_in_tune_hint">✓ En tono</string>
+    <string name="tuner_start_over">Empezar de nuevo</string>
+    <string name="tuner_start_over_description">Borrar la detección actual y volver a escuchar</string>
 
     <string name="logo_description">Maestro Dennys</string>
     <string name="choose_instrument">Elige tu instrumento</string>
@@ -199,6 +203,7 @@
     <string name="retry">Reintentar</string>
     <string name="string_status">Cuerda %1$s</string>
     <string name="waiting_status">Cuerda %1$s · Esperando…</string>
+    <string name="tuner_auto_status">Auto · cuerda %1$s</string>
     <string name="auto_mode_on">Modo automático activado</string>
     <string name="auto_mode_off">Volver a modo automático</string>
 
@@ -468,4 +473,16 @@
     <string name="chord_strings_preset_dgb">D–G–B</string>
     <string name="chord_strings_apply">Aplicar</string>
     <string name="chord_strings_clear">Quitar</string>
+
+    <string name="scale_picker_continue">Seguir</string>
+    <string name="scale_picker_subtitle">Tónica %1$s · %2$s</string>
+    <string name="scale_picker_strip_description">Grados de %1$s en una cuerda: %2$s</string>
+    <string name="scale_picker_option_description">%1$s, fórmula %2$s</string>
+    <string name="scale_family_all">Todas</string>
+    <string name="scale_family_pentatonic_blues">Pentatónicas y blues</string>
+    <string name="scale_family_major_minor">Mayores y menores</string>
+    <string name="scale_family_modes">Modos griegos</string>
+    <string name="scale_family_bebop_symmetric">Bebop y simétricas</string>
+    <string name="scale_family_altered">Alteradas y derivadas</string>
+    <string name="scale_family_exotic">Exóticas y étnicas</string>
 </resources>

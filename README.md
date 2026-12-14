@@ -62,8 +62,13 @@
 - **Sonido SF2**: sampler SoundFont 2 propio con dos bancos incluidos
   (guitarra acústica y bajo YR), selector en Ajustes, importación de otros
   `.sf2` y vuelta al sintetizador Karplus–Strong.
-- **Afinador mejorado**: modo automático con detección de cuerda, modo manual,
-  indicador **EN TONO** y manejo del permiso de micrófono.
+- **Selección de escala renovada**: filtros por familia (pentatónicas, modos,
+  simétricas, exóticas…), vista previa compacta en una sola cuerda con la
+  separación de trastes y los grados (**R**, 2, b3…) y confirmación con
+  **Seguir**. En el mástil, el patrón CAGED activo se rodea con un contorno azul.
+- **Afinador mejorado**: detección automática de cuerda, modo manual, guía
+  **↑ Sube / ↓ Baja** según los cents, indicador **EN TONO** y botón
+  **Empezar de nuevo** para reiniciar la detección.
 - **Círculo armónico**: tríadas o séptimas, selección de grados y cambio de
   calidad (diatónica, mayor o menor) manteniendo pulsado.
 - **Rendimiento**: el mástil cachea geometría, voicings y modelo de dibujo para
@@ -82,8 +87,9 @@
 | **Compatibilidad** | Android 8.0 en adelante (API 26+) |
 | **Instrumentos** | Guitarra 6 cuerdas · Bajo 4 y 5 cuerdas |
 | **Afinaciones** | Estándar, Drop D, medio tono abajo, DADGAD, Open G, Open E |
-| **Escalas** | 51 escalas y modos |
+| **Escalas** | 51 escalas y modos · filtros por familia · vista previa de grados |
 | **Acordes** | 24 tipos de acorde |
+| **Afinador** | Automático y manual · guía ↑ Sube / ↓ Baja · EN TONO · reinicio |
 | **Improvisación** | 40–220 BPM · progresiones guardadas · metrónomo · batería pop/rock |
 | **Progresiones guiadas** | 133 progresiones por estilo · loop · transposición libre |
 | **Cancionero** | Favoritos, búsqueda, capo/tono, 4/4–3/4–6/8, batería y rasgueo |
@@ -122,6 +128,14 @@ patrón, colores y grados desde la barra superior.
 
 El botón **Cuerdas** permite limitar la vista a 2 o 3 cuerdas: las demás se
 atenúan con una X y solo se muestran las notas de las cuerdas seleccionadas.
+Al seleccionar un patrón CAGED, sus notas quedan rodeadas en el mástil por un
+contorno azul que delimita la posición.
+
+Al elegir la escala se abre un selector con filtros por familia (pentatónicas
+y blues, mayores y menores, modos griegos, bebop y simétricas, alteradas y
+exóticas) y una vista previa compacta en una sola cuerda: muestra la separación
+de trastes y los grados de la escala (**R**, 2, b3…). Al tocar una escala la
+vista previa se actualiza y **Seguir** confirma la selección y cierra el diálogo.
 
 Algunas escalas base:
 
@@ -318,7 +332,9 @@ las semicorcheas mantengan una separación estable. Si el kit no carga, suena un
 - **Afinador cromático** con detección de tono en tiempo real:
   - modo **automático** que elige la cuerda más cercana con histéresis,
   - modo **manual** tocando una cuerda de la fila,
-  - lectura de Hz y cents, tolerancia de ±5 cents e indicador **EN TONO**.
+  - guía de afinación **↑ Sube / ↓ Baja**, cents, tolerancia de ±5 cents e
+    indicador **EN TONO**,
+  - botón **Empezar de nuevo** que reinicia la detección automática.
 - **Audio** de cuerda pulsada (Karplus–Strong) y sampler SF2 opcional para
   escuchar cada nota, con modo bajo.
 - **Cancionero**: lista de canciones con sus partes (verso, coro, puente…),
@@ -366,14 +382,15 @@ las semicorcheas mantengan una separación estable. Si el kit no carga, suena un
 
 El proyecto incluye tests JVM para la lógica que no depende de Android:
 
-- teoría musical, escalas, acordes y grados,
-- posiciones, secuencias y patrones CAGED,
+- teoría musical, escalas, acordes, grados y familias de escalas,
+- posiciones, secuencias, patrones CAGED y contorno del patrón,
+- vista de grados en una sola cuerda y selección de cuerda,
 - círculo armónico y codecs de preferencias,
 - improvisación, línea de tiempo, playback y reproductor de secuencias,
 - patrones de batería pop/rock, offsets por tempo y voz sintética de percusión,
 - cancionero, pasos de canción, playback y codec `.MDennys`,
 - geometría del mástil, voicings y detección de cejillas,
-- analizador de tono (YIN), afinador y resolución de cuerda.
+- analizador de tono (YIN), afinador, guía de afinación y resolución de cuerda.
 
 ### Módulos compartidos
 
