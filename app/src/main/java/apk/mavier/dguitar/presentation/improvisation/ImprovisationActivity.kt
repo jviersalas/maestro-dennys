@@ -70,6 +70,7 @@ import apk.mavier.dguitar.domain.usecase.BuildGuidedProgressionUseCase
 import apk.mavier.dguitar.domain.usecase.GetImprovisationStepsUseCase
 import apk.mavier.dguitar.presentation.common.AudioSession
 import apk.mavier.dguitar.presentation.common.ChordPickerPanel
+import apk.mavier.dguitar.domain.model.StringSelection
 import apk.mavier.dguitar.presentation.common.ChordStringSelectionDialog
 import apk.mavier.dguitar.presentation.common.DrumKit
 import apk.mavier.dguitar.presentation.common.GuidedProgressionsDialogController
@@ -1506,8 +1507,9 @@ class ImprovisationActivity : AppCompatActivity() {
                 selectedStrings,
                 R.string.chord_strings_improv_hint
             ) { picked ->
-                selectedStrings = picked
-                binding.improvFretboard.stringSelection = picked
+                val sanitized = StringSelection.normalize(picked, tuning.strings.size)
+                selectedStrings = sanitized
+                binding.improvFretboard.stringSelection = sanitized
                 renderOptionsDialog()
             }
         }

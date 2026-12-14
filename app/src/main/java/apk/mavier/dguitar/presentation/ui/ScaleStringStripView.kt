@@ -175,8 +175,9 @@ class ScaleStringStripView @JvmOverloads constructor(
         val positions = SingleStringScale.positions(rootPc, scale, openMidi)
         for (position in positions) {
             val cx = boardStartX + (position.cellIndex + 0.5f) * cellWidth
+            val pitchClass = Pitch.pitchClass(openMidi + position.fret)
             val fill = if (colorsEnabled) {
-                NoteColorProvider.scaleDegreeColor(position.degree)
+                NoteColorProvider.noteColor(pitchClass)
             } else {
                 NoteColorProvider.NEUTRAL_FILL
             }
@@ -205,7 +206,7 @@ class ScaleStringStripView @JvmOverloads constructor(
         val degree = scale.degreeOf(rootPc, openPitchClass)
         val colored = degree > 0 && colorsEnabled
         val fill = if (colored) {
-            NoteColorProvider.scaleDegreeColor(degree)
+            NoteColorProvider.noteColor(openPitchClass)
         } else {
             0xFF1B1825.toInt()
         }

@@ -2,25 +2,7 @@ package apk.mavier.dguitar.presentation.theme
 
 object ChordColorProvider {
 
-    private val BASE_COLORS = intArrayOf(
-        0xFFD4A017.toInt(), // C
-        0xFFA66A1E.toInt(), // Db
-        0xFF43A047.toInt(), // D  (verde)
-        0xFF00897B.toInt(), // Eb
-        0xFF7CB342.toInt(), // E
-        0xFF1E88E5.toInt(), // F
-        0xFF8E24AA.toInt(), // Gb
-        0xFFE53935.toInt(), // G
-        0xFFD81B60.toInt(), // Ab
-        0xFF42A5F5.toInt(), // A  (azul)
-        0xFF6D4C41.toInt(), // Bb
-        0xFFFB8C00.toInt()  // B
-    )
-
-    fun baseColor(rootPc: Int): Int {
-        val pc = ((rootPc % 12) + 12) % 12
-        return BASE_COLORS[pc]
-    }
+    fun baseColor(rootPc: Int): Int = NoteColorProvider.noteColor(rootPc)
 
     /**
      * A legible version of the chord colour for text labels. Keeps the hue

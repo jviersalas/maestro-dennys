@@ -92,7 +92,7 @@
     <string name="improv_options_preview_subtitle">Tónica %1$s · %2$s</string>
     <string name="improv_options_preview_progression">%1$s · %2$s · %3$d acordes · %4$s</string>
     <string name="improv_options_preview_progression_labels">%1$s · %2$s · %3$s · %4$s</string>
-    <string name="chord_strings_improv_hint">Elige 2 o 3 cuerdas para ver solo sus notas en la escala y el acorde.</string>
+    <string name="chord_strings_improv_hint">Elige las cuerdas que quieras ver en la escala y el acorde.</string>
     <string name="improv_suggestions_header">Acordes recomendados</string>
     <string name="improv_suggestions_subtitle">%1$s en %2$s · toca para añadir</string>
     <string name="improv_suggestions_subtitle_placeholder">Toca un acorde para añadirlo a la sección</string>
@@ -462,12 +462,13 @@
     <string name="chord_strings_description">Seleccionar las cuerdas que se usarán en el mástil</string>
     <string name="chord_strings_selected_description">Cuerdas %1$s. Toca para cambiar.</string>
     <string name="chord_strings_title">Cuerdas</string>
-    <string name="chord_strings_hint">Elige 2 o 3 cuerdas. Con 2 se usa la raíz y la tercera.</string>
-    <string name="chord_strings_scale_hint">Elige 2 o 3 cuerdas para ver solo sus notas en la escala.</string>
-    <string name="chord_strings_active_count">%1$d de 6 activas.</string>
+    <string name="chord_strings_hint">Elige las cuerdas que quieras usar. Con 2 se usa la raíz y la tercera.</string>
+    <string name="chord_strings_scale_hint">Elige las cuerdas que quieras ver en la escala.</string>
+    <string name="chord_strings_active_count">%1$d de %2$d activas.</string>
     <string name="chord_strings_string_description">Cuerda %1$d, %2$s, %3$s</string>
     <string name="chord_strings_active">activa</string>
     <string name="chord_strings_inactive">inactiva</string>
+    <string name="chord_strings_preset_all">Todas</string>
     <string name="chord_strings_preset_first">3 primeras</string>
     <string name="chord_strings_preset_low">3 graves</string>
     <string name="chord_strings_preset_dgb">D–G–B</string>

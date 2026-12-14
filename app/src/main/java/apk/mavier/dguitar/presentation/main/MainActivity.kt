@@ -43,6 +43,7 @@ import apk.mavier.dguitar.domain.model.Scales
 import apk.mavier.dguitar.domain.model.SequencePositions
 import apk.mavier.dguitar.domain.model.SingleStringScale
 import apk.mavier.dguitar.domain.model.SoundProfile
+import apk.mavier.dguitar.domain.model.StringSelection
 import apk.mavier.dguitar.domain.model.SongChord
 import apk.mavier.dguitar.domain.model.SongMeter
 import apk.mavier.dguitar.domain.model.StrumDirection
@@ -356,6 +357,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderConfig() {
         audioSession.bassMode = isBass()
+        selectedStrings = StringSelection.normalize(selectedStrings, config.tuning.strings.size)
         binding.fretboard.config = config
         binding.fretboard.stringSelection = selectedStrings
 
@@ -423,9 +425,7 @@ class MainActivity : AppCompatActivity() {
             if (config.mode == ViewMode.CHORD) View.VISIBLE else View.GONE
         binding.guideButton.contentDescription = "Abrir la guía del acorde"
         binding.stringsButton.visibility =
-            if ((config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE) &&
-                config.tuning.strings.size == 6
-            ) {
+            if (config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE) {
                 View.VISIBLE
             } else {
                 View.GONE

@@ -9,12 +9,23 @@ class ChordColorTest {
 
     @Test
     fun aIsBlue() {
-        assertEquals(0xFF42A5F5.toInt(), ChordColorProvider.baseColor(9))
+        assertEquals(0xFF1E88E5.toInt(), ChordColorProvider.baseColor(9))
     }
 
     @Test
-    fun dIsGreen() {
-        assertEquals(0xFF43A047.toInt(), ChordColorProvider.baseColor(2))
+    fun dIsOrange() {
+        assertEquals(0xFFFB8C00.toInt(), ChordColorProvider.baseColor(2))
+    }
+
+    @Test
+    fun naturalNotesFollowTheReferenceColors() {
+        assertEquals(0xFFE53935.toInt(), ChordColorProvider.baseColor(0)) // C rojo
+        assertEquals(0xFFFB8C00.toInt(), ChordColorProvider.baseColor(2)) // D naranja
+        assertEquals(0xFFFDD835.toInt(), ChordColorProvider.baseColor(4)) // E amarillo
+        assertEquals(0xFF43A047.toInt(), ChordColorProvider.baseColor(5)) // F verde
+        assertEquals(0xFF00897B.toInt(), ChordColorProvider.baseColor(7)) // G verde azulado
+        assertEquals(0xFF1E88E5.toInt(), ChordColorProvider.baseColor(9)) // A azul
+        assertEquals(0xFF8E24AA.toInt(), ChordColorProvider.baseColor(11)) // B morado
     }
 
     @Test

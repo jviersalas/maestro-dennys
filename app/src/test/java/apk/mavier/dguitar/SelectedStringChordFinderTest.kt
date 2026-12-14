@@ -151,10 +151,10 @@ class SelectedStringChordFinderTest {
             rootPc = 7,
             quality = Chords.MAJOR,
             activeStrings = SelectedStringChordFinder.DGB
-        ).first()
+        ).firstOrNull { it.isOpen }
 
-        assertTrue(gMajor.isOpen)
-        assertTrue(gMajor.isOneFinger)
+        assertNotNull(gMajor)
+        assertTrue(gMajor!!.isOneFinger)
         assertNull(gMajor.barreFret)
         assertEquals(0, gMajor.lowestFret)
     }
@@ -204,7 +204,7 @@ class SelectedStringChordFinderTest {
                 tuning = standard,
                 rootPc = 0,
                 quality = Chords.MAJOR,
-                activeStrings = setOf(0, 1, 2, 3)
+                activeStrings = setOf(0, 1, 99)
             ).isEmpty()
         )
         assertTrue(
@@ -212,8 +212,58 @@ class SelectedStringChordFinderTest {
                 tuning = standard,
                 rootPc = 0,
                 quality = Chords.MAJOR,
-                activeStrings = setOf(0, 1, 99)
+                activeStrings = setOf(0, 1, 2, 3, 4, 5, 6)
             ).isEmpty()
         )
+    }
+
+    @Test
+    fun fourFiveAndSixStringVoicingsUseEverySelectedString() {
+        val selections = listOf(
+            setOf(0, 1, 2, 3),
+            setOf(0, 1, 2, 3, 4),
+            setOf(0, 1, 2, 3, 4, 5)
+        )
+        for (selection in selections) {
+            val voicings = SelectedStringChordFinder.voicings(
+                tuning = standard,
+                rootPc = 0,
+                quality = Chords.MAJOR,
+                activeStrings = selection
+            )
+            assertTrue("missing voicings for $selection", voicings.isNotEmpty())
+            for (voicing in voicings) {
+                assertEquals(selection, voicing.frets.keys)
+                val highest = voicing.frets.values.maxOrNull() ?: 0
+                val lowest = voicing.frets.values.minOrNull() ?: 0
+                assertTrue(highest - lowest <= SelectedStringChordFinder.MAX_FRET_DISTANCE)
+                assertTrue(voicing.distinctNotes >= 3)
+            }
+        }
+    }
+
+    @Test
+    fun extendedChordKeepsItsExtraTonesOnMoreStrings() {
+        val voicings = SelectedStringChordFinder.voicings(
+            tuning = standard,
+            rootPc = 0,
+            quality = Chords.MAJOR_9,
+            activeStrings = setOf(0, 1, 2, 3, 4, 5)
+        )
+        assertTrue(voicings.isNotEmpty())
+        assertTrue(voicings.any { it.distinctNotes >= 4 })
+        assertTrue(voicings.all { it.frets.keys == setOf(0, 1, 2, 3, 4, 5) })
+    }
+
+    @Test
+    fun richerVoicingsComeFirst() {
+        val voicings = SelectedStringChordFinder.voicings(
+            tuning = standard,
+            rootPc = 0,
+            quality = Chords.MAJOR_9,
+            activeStrings = setOf(0, 1, 2, 3, 4, 5)
+        )
+        val first = voicings.first()
+        assertTrue(first.distinctNotes >= 4)
     }
 }

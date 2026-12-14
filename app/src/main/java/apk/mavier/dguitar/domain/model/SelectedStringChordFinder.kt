@@ -14,7 +14,9 @@ data class StringChordVoicing(
     val baseFret: Int,
     val fretSpan: Int,
     val barreFret: Int?,
-    val isOneFinger: Boolean
+    val isOneFinger: Boolean,
+    val distinctNotes: Int,
+    val rootInBass: Boolean
 ) {
 
     /** Positions ordered from the lowest string to the highest so they can be strummed. */
@@ -62,8 +64,9 @@ object SelectedStringChordFinder {
         val normalizedRoot = Pitch.pitchClass(rootPc)
         val chordPitchClasses = quality.pitchClasses(normalizedRoot)
         val characteristicPc = characteristicPitchClass(normalizedRoot, quality)
-        val minimumDistinctNotes =
-            if (activeStrings.size == 2) 2 else minOf(3, chordPitchClasses.size)
+        // Use as many different chord tones as the selected strings allow:
+        // a 7th chord on four strings should sound its 7th, not only a triad.
+        val minimumDistinctNotes = minOf(chordPitchClasses.size, activeStrings.size)
         val strings = activeStrings.sorted()
         val found = LinkedHashMap<Map<Int, Int>, StringChordVoicing>()
 
@@ -99,12 +102,12 @@ object SelectedStringChordFinder {
         }
 
         return found.values.sortedWith(
-            compareBy(
-                { it.lowestFret },
-                { it.fretSpan },
-                { if (it.isOneFinger) 0 else 1 },
-                { it.frets.values.sum() }
-            )
+            compareByDescending<StringChordVoicing> { it.distinctNotes }
+                .thenBy { if (it.rootInBass) 0 else 1 }
+                .thenBy { it.lowestFret }
+                .thenBy { it.fretSpan }
+                .thenBy { if (it.isOneFinger) 0 else 1 }
+                .thenBy { it.frets.values.sum() }
         )
     }
 
@@ -235,6 +238,11 @@ object SelectedStringChordFinder {
         } else {
             null
         }
+        val distinctNotes = pitchClasses.distinct().size
+        val lowestMidi = frets.map { (stringIndex, fret) ->
+            tuning.strings[stringIndex].openMidi + fret
+        }.minOrNull() ?: 0
+        val rootInBass = Pitch.pitchClass(lowestMidi) == normalizedRoot
 
         found.putIfAbsent(
             frets,
@@ -245,7 +253,9 @@ object SelectedStringChordFinder {
                 baseFret = baseFret,
                 fretSpan = fretSpan,
                 barreFret = barre,
-                isOneFinger = oneFinger
+                isOneFinger = oneFinger,
+                distinctNotes = distinctNotes,
+                rootInBass = rootInBass
             )
         )
     }
@@ -256,7 +266,7 @@ object SelectedStringChordFinder {
         maxFretDistance: Int,
         maxFret: Int
     ): Boolean =
-        activeStrings.size in 2..3 &&
+        activeStrings.size in 2..tuning.strings.size &&
             activeStrings.all { it in tuning.strings.indices } &&
             maxFretDistance >= 0 &&
             maxFret >= 0

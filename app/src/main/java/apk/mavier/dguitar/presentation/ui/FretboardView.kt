@@ -29,6 +29,7 @@ import apk.mavier.dguitar.domain.model.ImprovChord
 import apk.mavier.dguitar.domain.model.Improvisation
 import apk.mavier.dguitar.domain.model.SelectedStringChordFinder
 import apk.mavier.dguitar.domain.model.StringChordVoicing
+import apk.mavier.dguitar.domain.model.StringSelection
 import apk.mavier.dguitar.presentation.theme.NoteColorProvider
 import apk.mavier.dguitar.domain.model.Pitch
 import apk.mavier.dguitar.domain.model.ScalePatternOutline
@@ -73,7 +74,9 @@ class FretboardView @JvmOverloads constructor(
      */
     var stringSelection: Set<Int>? = null
         set(value) {
-            field = value
+            val normalized = StringSelection.normalize(value, config.tuning.strings.size)
+            if (field == normalized) return
+            field = normalized
             playedString = -1
             playedFret = -1
             clearStringVoicingCache()
@@ -732,7 +735,18 @@ class FretboardView @JvmOverloads constructor(
         } ?: lowest
     }
     fun currentChordFormationPositions(): List<Pair<Int, Int>> {
-        if (config.mode == ViewMode.CHORD && stringSelection != null) {
+        val selection = stringSelection
+        if (config.mode == ViewMode.CHORD && selection != null) {
+            if (selection.size == 1) {
+                val stringIndex = selection.first()
+                val string = config.tuning.strings.getOrNull(stringIndex) ?: return emptyList()
+                val chordPitchClasses = config.chord.pitchClasses(config.rootPc)
+                return (0..FRET_COUNT)
+                    .filter { fret ->
+                        Pitch.pitchClass(string.openMidi + fret) in chordPitchClasses
+                    }
+                    .map { fret -> stringIndex to fret }
+            }
             val center = currentCenterFret()
             val all = allStringVoicings()
             val visible = visibleStringVoicings()
@@ -918,11 +932,12 @@ class FretboardView @JvmOverloads constructor(
         y: Float,
         radius: Float,
         cfg: FretboardConfig,
-        degree: Int
+        degree: Int,
+        pitchClass: Int
     ) {
         if (degree <= 0 || !cfg.showDegrees) return
         val color = if (cfg.colorsEnabled) {
-            NoteColorProvider.scaleDegreeColor(degree)
+            NoteColorProvider.noteColor(pitchClass)
         } else {
             0xFFF5F2FF.toInt()
         }
@@ -1062,7 +1077,7 @@ class FretboardView @JvmOverloads constructor(
                                 selectedOccurrences.any { fret in it }
                             if (insideSelectedPattern) {
                                 val fill = if (cfg.colorsEnabled) {
-                                    NoteColorProvider.scaleDegreeColor(degree)
+                                    NoteColorProvider.noteColor(pitchClass)
                                 } else {
                                     NoteColorProvider.NEUTRAL_FILL
                                 }
@@ -1082,29 +1097,56 @@ class FretboardView @JvmOverloads constructor(
                             if (hits.isNotEmpty()) {
                                 drawChordRings(canvas, x, y, noteRadius, hits)
                             }
-                            drawScaleDegreeBadge(canvas, x, y, noteRadius, cfg, degree)
+                            drawScaleDegreeBadge(canvas, x, y, noteRadius, cfg, degree, pitchClass)
                         } else if (hits.isNotEmpty()) {
                             drawChordOnlyNote(canvas, x, y, pitchClass, cfg, hits)
                         }
                     }
 
                     ViewMode.CHORD -> {
-                        if (VoicingKey(stringIndex, fret) !in chordFormation) {
-                            continue
-                        }
-                        val role = cfg.chord.roleOf(cfg.rootPc, pitchClass)
-                        if (role != null && pitchClass in chordSet) {
-                            val fill = if (cfg.colorsEnabled) {
-                                NoteColorProvider.chordRoleColor(role)
-                            } else {
-                                NoteColorProvider.NEUTRAL_FILL
+                        val singleStringChord = onlyStrings != null && onlyStrings.size == 1
+                        if (singleStringChord) {
+                            val role = cfg.chord.roleOf(cfg.rootPc, pitchClass)
+                            if (role != null && pitchClass in chordSet) {
+                                val fill = if (cfg.colorsEnabled) {
+                                    NoteColorProvider.noteColor(pitchClass)
+                                } else {
+                                    NoteColorProvider.NEUTRAL_FILL
+                                }
+                                drawNote(
+                                    canvas, x, y, pitchClass, cfg, fill,
+                                    showText = true, radiusScale = 1f
+                                )
+                                if (cfg.showDegrees) {
+                                    drawDegreeBadge(
+                                        canvas,
+                                        Improvisation.roleName(role),
+                                        x,
+                                        y,
+                                        noteRadius,
+                                        NoteColorProvider.noteColor(pitchClass),
+                                        degreePaint
+                                    )
+                                }
                             }
-                            drawNote(canvas, x, y, pitchClass, cfg, fill, showText = true, radiusScale = 1f)
                         } else {
-                            drawNote(
-                                canvas, x, y, pitchClass, cfg,
-                                NoteColorProvider.ATTENUATED_FILL, showText = false, radiusScale = 0.5f
-                            )
+                            if (VoicingKey(stringIndex, fret) !in chordFormation) {
+                                continue
+                            }
+                            val role = cfg.chord.roleOf(cfg.rootPc, pitchClass)
+                            if (role != null && pitchClass in chordSet) {
+                                val fill = if (cfg.colorsEnabled) {
+                                    NoteColorProvider.noteColor(pitchClass)
+                                } else {
+                                    NoteColorProvider.NEUTRAL_FILL
+                                }
+                                drawNote(canvas, x, y, pitchClass, cfg, fill, showText = true, radiusScale = 1f)
+                            } else {
+                                drawNote(
+                                    canvas, x, y, pitchClass, cfg,
+                                    NoteColorProvider.ATTENUATED_FILL, showText = false, radiusScale = 0.5f
+                                )
+                            }
                         }
                     }
 
@@ -1118,7 +1160,7 @@ class FretboardView @JvmOverloads constructor(
                             val degree = cfg.scale.degreeOf(cfg.rootPc, pitchClass)
                             if (degree > 0 && pitchClass in scaleSet) {
                                 val fill = if (cfg.colorsEnabled) {
-                                    NoteColorProvider.scaleDegreeColor(degree)
+                                    NoteColorProvider.noteColor(pitchClass)
                                 } else {
                                     NoteColorProvider.NEUTRAL_FILL
                                 }
@@ -1128,7 +1170,7 @@ class FretboardView @JvmOverloads constructor(
                                 )
                                 val coveredByChord = cfg.improvShowChord && activeContains
                                 if (!coveredByChord) {
-                                    drawScaleDegreeBadge(canvas, x, y, noteRadius, cfg, degree)
+                                    drawScaleDegreeBadge(canvas, x, y, noteRadius, cfg, degree, pitchClass)
                                 }
                             }
                         }
@@ -1230,7 +1272,7 @@ class FretboardView @JvmOverloads constructor(
         role: String?
     ) {
         val radius = noteRadius * if (dimmed) 0.82f else 1f
-        val color = ChordColorProvider.baseColor(chord.rootPc)
+        val color = NoteColorProvider.noteColor(pitchClass)
 
         markerPaint.color = color
         markerPaint.alpha = if (dimmed) pulsedAlpha(65) else pulsedAlpha(245)
@@ -1258,7 +1300,7 @@ class FretboardView @JvmOverloads constructor(
                 x,
                 y,
                 radius,
-                ChordColorProvider.labelColor(chord.rootPc),
+                NoteColorProvider.noteColor(pitchClass),
                 improvRolePaint
             )
         }
@@ -1335,17 +1377,29 @@ class FretboardView @JvmOverloads constructor(
             } else {
                 null
             }
+            val selectedString = !selectedMode || stringSelection?.contains(stringIndex) == true
+            val singleStringChord = selectedMode &&
+                config.mode == ViewMode.CHORD &&
+                stringSelection?.size == 1
+            val singleStringChordRole = if (singleStringChord && selectedString) {
+                config.chord.roleOf(config.rootPc, openPitchClass)
+            } else {
+                null
+            }
 
             val fill = when {
                 played -> 0xFF7C5CFF.toInt()
-                activeOpen -> ChordColorProvider.baseColor(config.improvActive?.rootPc ?: 0)
-                nextOpen -> ChordColorProvider.baseColor(config.improvNext?.rootPc ?: 0)
+                activeOpen -> NoteColorProvider.noteColor(openPitchClass)
+                nextOpen -> NoteColorProvider.noteColor(openPitchClass)
                 chordVoicingRole != null && config.colorsEnabled ->
-                    NoteColorProvider.chordRoleColor(chordVoicingRole)
+                    NoteColorProvider.noteColor(openPitchClass)
                 chordVoicingRole != null -> NoteColorProvider.NEUTRAL_FILL
-                improvScaleOpen && config.colorsEnabled -> NoteColorProvider.scaleDegreeColor(degree)
+                singleStringChordRole != null && config.colorsEnabled ->
+                    NoteColorProvider.noteColor(openPitchClass)
+                singleStringChordRole != null -> NoteColorProvider.NEUTRAL_FILL
+                improvScaleOpen && config.colorsEnabled -> NoteColorProvider.noteColor(openPitchClass)
                 improvScaleOpen -> NoteColorProvider.NEUTRAL_FILL
-                showScaleTone && config.colorsEnabled -> NoteColorProvider.scaleDegreeColor(degree)
+                showScaleTone && config.colorsEnabled -> NoteColorProvider.noteColor(openPitchClass)
                 showScaleTone -> NoteColorProvider.NEUTRAL_FILL
                 else -> 0xFF1B1825.toInt()
             }
@@ -1362,13 +1416,13 @@ class FretboardView @JvmOverloads constructor(
                 activeOpen -> NoteColorProvider.textColorFor(fill)
                 nextOpen -> NoteColorProvider.NEUTRAL_TEXT_LIGHT
                 chordVoicingRole != null -> NoteColorProvider.textColorFor(fill)
+                singleStringChordRole != null -> NoteColorProvider.textColorFor(fill)
                 improvScaleOpen -> NoteColorProvider.textColorFor(fill)
                 showScaleTone -> NoteColorProvider.textColorFor(fill)
                 else -> 0xFFB9B3C9.toInt()
             }
             openTextPaint.alpha = if (nextOpen) 115 else 255
             openTextPaint.textSize = noteRadius * 0.82f
-            val selectedString = !selectedMode || stringSelection?.contains(stringIndex) == true
             if (selectedMode && !selectedString) {
                 openPaint.alpha = 45
                 openTextPaint.color = 0xFF8E88A3.toInt()
@@ -1387,12 +1441,24 @@ class FretboardView @JvmOverloads constructor(
                         cx,
                         y,
                         noteRadius * 0.9f,
-                        ChordColorProvider.labelColor(activeChord.rootPc),
+                        NoteColorProvider.noteColor(openPitchClass),
                         improvRolePaint
                     )
                 }
             } else if (selectedString && improvScaleOpen && config.showDegrees) {
-                drawScaleDegreeBadge(canvas, cx, y, noteRadius * 0.9f, config, degree)
+                drawScaleDegreeBadge(
+                    canvas, cx, y, noteRadius * 0.9f, config, degree, openPitchClass
+                )
+            } else if (selectedString && singleStringChordRole != null && config.showDegrees) {
+                drawDegreeBadge(
+                    canvas,
+                    Improvisation.roleName(singleStringChordRole),
+                    cx,
+                    y,
+                    noteRadius * 0.9f,
+                    NoteColorProvider.noteColor(openPitchClass),
+                    degreePaint
+                )
             }
 
             if (config.mode == ViewMode.CHORD && chordFormation.isNotEmpty()) {
@@ -1428,12 +1494,18 @@ class FretboardView @JvmOverloads constructor(
                 drawChordRings(canvas, cx, y, noteRadius * 0.9f, openHits)
             }
             if (selectedString && config.mode == ViewMode.SCALE && degree > 0) {
-                drawScaleDegreeBadge(canvas, cx, y, noteRadius * 0.9f, config, degree)
+                drawScaleDegreeBadge(
+                    canvas, cx, y, noteRadius * 0.9f, config, degree, openPitchClass
+                )
             }
+            val chordRootOpen = config.mode == ViewMode.CHORD &&
+                singleStringChordRole != null &&
+                openPitchClass == config.rootPc
             if (selectedString &&
                 openPitchClass == config.rootPc &&
-                config.mode != ViewMode.CHORD &&
-                (config.mode != ViewMode.IMPROV || improvScaleOpen)
+                (chordRootOpen ||
+                    (config.mode != ViewMode.CHORD &&
+                        (config.mode != ViewMode.IMPROV || improvScaleOpen)))
             ) {
                 drawRootRing(canvas, cx, y, noteRadius * 0.9f)
             }

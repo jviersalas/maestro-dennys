@@ -19,11 +19,14 @@ import apk.mavier.dguitar.core.audio.PitchAnalyzer
 import apk.mavier.dguitar.core.audio.PitchDetector
 import apk.mavier.dguitar.databinding.ActivityTunerBinding
 import apk.mavier.dguitar.domain.model.Pitch
+import apk.mavier.dguitar.domain.model.TunerCentsSmoother
 import apk.mavier.dguitar.domain.model.TunerGuidance
 import apk.mavier.dguitar.domain.model.TunerGuidanceResolver
 import apk.mavier.dguitar.domain.model.TunerMath
+import apk.mavier.dguitar.domain.model.TunerTargetLock
 import apk.mavier.dguitar.domain.model.TunerTargetResolver
 import apk.mavier.dguitar.domain.model.Tunings
+import apk.mavier.dguitar.presentation.theme.NoteColorProvider
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -46,9 +49,8 @@ class TunerActivity : AppCompatActivity() {
     private var useFlats = false
 
     private var selectedStringIndex: Int? = null
-    private var autoStringIndex: Int? = null
-    private var lastTargetIndex: Int? = null
-    private var smoothedFrequency: Double? = null
+    private val targetLock = TunerTargetLock(requiredBlocks = 2)
+    private val centsSmoother = TunerCentsSmoother()
     private var lastValidReadingAt = 0L
     private var stableSince = 0L
     private var isStable = false
@@ -183,9 +185,9 @@ class TunerActivity : AppCompatActivity() {
                             getString(R.string.string_status, string.name(useFlats))
                     }
                     binding.guidanceText.text = ""
-                    autoStringIndex = null
-                    lastTargetIndex = null
-                    smoothedFrequency = null
+                    targetLock.reset()
+                    centsSmoother.reset()
+                    lastValidReadingAt = 0L
                     stableSince = 0L
                     isStable = false
                     binding.inTuneBadge.visibility = View.INVISIBLE
@@ -198,7 +200,7 @@ class TunerActivity : AppCompatActivity() {
     }
 
     private fun updateStringButtons() {
-        val target = selectedStringIndex ?: autoStringIndex
+        val target = selectedStringIndex ?: targetLock.current
         for (button in stringButtons) {
             button.isSelected = (button.tag as? Int) == target
         }
@@ -223,9 +225,8 @@ class TunerActivity : AppCompatActivity() {
 
     private fun startOver() {
         selectedStringIndex = null
-        autoStringIndex = null
-        lastTargetIndex = null
-        smoothedFrequency = null
+        targetLock.reset()
+        centsSmoother.reset()
         lastValidReadingAt = 0L
         stableSince = 0L
         isStable = false
@@ -248,36 +249,36 @@ class TunerActivity : AppCompatActivity() {
 
     private fun handlePitch(result: PitchAnalyzer.Result?) {
         if (result == null || result.confidence < MIN_CONFIDENCE || result.frequency <= 0.0) {
-            val now = SystemClock.elapsedRealtime()
-            if (lastValidReadingAt != 0L && now - lastValidReadingAt < HOLD_TIMEOUT_MS) {
+            holdOrClear()
+            return
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        val frequency = result.frequency
+        val candidate = resolveTarget(frequency)
+        if (candidate == null) {
+            holdOrClear()
+            return
+        }
+
+        val targetIndex = if (selectedStringIndex != null) {
+            candidate
+        } else {
+            val confirmed = targetLock.confirm(candidate)
+            if (confirmed == null) {
+                if (targetLock.current != null) holdOrClear()
                 return
             }
-            handleNoSignal()
-            return
+            confirmed
         }
 
-        lastValidReadingAt = SystemClock.elapsedRealtime()
-        val frequency = result.frequency
-        val targetIndex = resolveTarget(frequency) ?: run {
-            handleNoSignal()
-            return
-        }
         val targetString = tuning.strings[targetIndex]
         val targetFrequency = Pitch.frequency(targetString.openMidi)
-
-        if (lastTargetIndex != targetIndex) {
-            smoothedFrequency = frequency
-            lastTargetIndex = targetIndex
-        } else {
-            val previous = smoothedFrequency
-            smoothedFrequency = if (previous == null) frequency else previous * 0.65 + frequency * 0.35
-        }
-
-        val smoothed = smoothedFrequency ?: frequency
-        val cents = TunerMath.wrappedCents(smoothed, targetFrequency)
+        val rawCents = TunerMath.wrappedCents(frequency, targetFrequency)
+        val cents = centsSmoother.update(targetIndex, rawCents)
+        lastValidReadingAt = now
         val inTune = TunerMath.isInTune(cents)
 
-        val now = lastValidReadingAt
         if (inTune) {
             if (stableSince == 0L) stableSince = now
         } else {
@@ -287,7 +288,13 @@ class TunerActivity : AppCompatActivity() {
 
         val accent = guidanceColor(cents)
         binding.noteText.text = targetString.name(useFlats)
-        binding.noteText.setTextColor(if (isStable) getColor(R.color.success) else getColor(R.color.text_primary))
+        binding.noteText.setTextColor(
+            if (isStable) {
+                getColor(R.color.success)
+            } else {
+                NoteColorProvider.noteColor(Pitch.pitchClass(targetString.openMidi))
+            }
+        )
         binding.guidanceText.text = when (TunerGuidanceResolver.resolve(cents)) {
             TunerGuidance.TUNE_UP -> getString(R.string.tuner_tune_up)
             TunerGuidance.TUNE_DOWN -> getString(R.string.tuner_tune_down)
@@ -303,13 +310,15 @@ class TunerActivity : AppCompatActivity() {
             getString(R.string.string_status, targetString.name(useFlats))
         }
         binding.gauge.updateReading(cents.toFloat(), true)
-
-        if (selectedStringIndex == null) {
-            autoStringIndex = targetIndex
-        } else {
-            autoStringIndex = null
-        }
         updateStringButtons()
+    }
+
+    private fun holdOrClear() {
+        val now = SystemClock.elapsedRealtime()
+        if (lastValidReadingAt != 0L && now - lastValidReadingAt < HOLD_TIMEOUT_MS) {
+            return
+        }
+        handleNoSignal()
     }
 
     private fun resolveTarget(frequency: Double): Int? =
@@ -317,12 +326,13 @@ class TunerActivity : AppCompatActivity() {
             frequency = frequency,
             tuning = tuning,
             selectedStringIndex = selectedStringIndex,
-            previousAutoIndex = autoStringIndex
+            previousAutoIndex = targetLock.current
         )
 
     private fun handleNoSignal() {
         lastValidReadingAt = 0L
-        smoothedFrequency = null
+        targetLock.reset()
+        centsSmoother.reset()
         stableSince = 0L
         isStable = false
         binding.inTuneBadge.visibility = View.INVISIBLE
@@ -337,6 +347,7 @@ class TunerActivity : AppCompatActivity() {
             getString(R.string.listening)
         }
         binding.noteText.setTextColor(getColor(R.color.text_primary))
+        updateStringButtons()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()

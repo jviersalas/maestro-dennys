@@ -66,6 +66,14 @@
   simétricas, exóticas…), vista previa compacta en una sola cuerda con la
   separación de trastes y los grados (**R**, 2, b3…) y confirmación con
   **Seguir**. En el mástil, el patrón CAGED activo se rodea con un contorno azul.
+- **Cuerdas flexibles**: elige de **1 a 6 cuerdas** en Escalas, Acordes e
+  Improvisación (también en bajo). En Acordes, una sola cuerda muestra todas las
+  notas del acorde y las selecciones de 4–6 cuerdas generan voicings completos
+  con séptimas, novenas y demás extensiones.
+- **Colores por nota en todos los módulos**: C rojo, D naranja, E amarillo,
+  F verde, G verde azulado, A azul y B morado, con matices para sostenidos y
+  bemoles. Se aplica al mástil, la vista previa de escalas, los diagramas de
+  acordes, el círculo de quintas y las etiquetas de acordes.
 - **Afinador mejorado**: detección automática de cuerda, modo manual, guía
   **↑ Sube / ↓ Baja** según los cents, indicador **EN TONO** y botón
   **Empezar de nuevo** para reiniciar la detección.
@@ -121,15 +129,17 @@
 ## Escalas
 
 Las escalas se dibujan sobre el mástil con la tónica, los grados (1, b3, 5…)
-y la fórmula de intervalos. Puedes escuchar la escala completa en secuencia,
+y la fórmula de intervalos. Cada nota usa su color de nota (C rojo, D naranja,
+E amarillo, F verde, G verde azulado, A azul, B morado). Puedes escuchar la escala completa en secuencia,
 subiendo y bajando, y ver las posiciones del patrón CAGED. Al abrir por primera
 vez se parte de la **pentatónica menor**; puedes cambiar de escala, tónica,
 patrón, colores y grados desde la barra superior.
 
-El botón **Cuerdas** permite limitar la vista a 2 o 3 cuerdas: las demás se
-atenúan con una X y solo se muestran las notas de las cuerdas seleccionadas.
-Al seleccionar un patrón CAGED, sus notas quedan rodeadas en el mástil por un
-contorno azul que delimita la posición.
+El botón **Cuerdas** permite limitar la vista a **cualquier número de cuerdas**,
+de 1 a 6 en guitarra (o de 1 a 4/5 en bajo): las demás se atenúan con una X y
+solo se muestran las notas de las cuerdas seleccionadas. Elegir todas equivale
+a quitar el filtro. Al seleccionar un patrón CAGED, sus notas quedan rodeadas
+en el mástil por un contorno azul que delimita la posición.
 
 Al elegir la escala se abre un selector con filtros por familia (pentatónicas
 y blues, mayores y menores, modos griegos, bebop y simétricas, alteradas y
@@ -186,7 +196,7 @@ Se dibujan las notas del acorde, su formación y sus grados. En guitarra puedes
 | **Extensiones** | 6, m6, add9, 9, m9, Maj9 |
 
 Cada acorde muestra su **cifrado** (C, Am, G7…), su **nombre completo** y sus
-**notas reales** coloreadas por función armónica. El selector de acordes usa el
+**notas reales** coloreadas según su nombre (C rojo, D naranja, E amarillo…). El selector de acordes usa el
 mismo menú amigable del Cancionero: cuadrícula de notas y tipos, vista previa
 con sonido y lectura en solfeo. Las notas se muestran con su cifra y su nombre
 en pequeño (por ejemplo **G** con **Sol**), tanto en el encabezado como en
@@ -194,13 +204,19 @@ cada opción del selector.
 
 ### Cuerdas del acorde
 
-El botón **Cuerdas** permite elegir **2 o 3 cuerdas** para el acorde. El mástil
-principal muestra los voicings solo sobre esas cuerdas y atenúa las demás, sin
-pantallas ni tarjetas aparte. Con **2 cuerdas** se busca la raíz y la tercera;
-con **3** se completa con otra nota del acorde.
+El botón **Cuerdas** permite elegir **de 1 a 6 cuerdas** para el acorde. El
+mástil principal muestra los voicings solo sobre esas cuerdas y atenúa las
+demás, sin pantallas ni tarjetas aparte.
 
-- Presets **3 primeras** (e–B–G), **3 graves** (E–A–D) y **D–G–B**; **Quitar**
-  vuelve al acorde completo en todo el mástil.
+- Con **1 cuerda** se muestran todas las notas del acorde en esa cuerda, con
+  sus colores, nombres y grados; **Púa** las toca en orden.
+- Con **2 cuerdas** se busca la raíz y la tercera.
+- Con **3 cuerdas** se completa una tríada.
+- Con **4–6 cuerdas** se generan voicings completos: séptimas, novenas y demás
+  extensiones incluyen el máximo de notas distintas que permitan las cuerdas
+  seleccionadas, usando todas ellas.
+- Presets **Todas**, **3 primeras** (e–B–G), **3 graves** (E–A–D) y **D–G–B**;
+  **Quitar** vuelve al acorde completo en todo el mástil.
 - Las posiciones se limitan a una separación máxima de **4 trastes** y se
   muestran en la ventana visible del mástil; al desplazarlo aparecen las demás.
 - Las cuerdas no usadas quedan atenuadas y marcadas con **X**.
@@ -290,8 +306,8 @@ Un laboratorio para crear progresiones por secciones y practicar sobre ellas:
   añadirlo a la sección.
 - **Panel de opciones tipo selector** con vista previa, tónica en cuadrícula,
   escalas, capas, cuerdas, progresión y acordes sugeridos en el mismo lugar.
-- **Filtro de cuerdas** en el mástil: elige 2 o 3; las demás se atenúan y solo
-  se muestran las notas de las cuerdas seleccionadas.
+- **Filtro de cuerdas** en el mástil: elige de 1 a 6; las demás se atenúan y
+  solo se muestran las notas de las cuerdas seleccionadas.
 - **Toca el mástil** para escuchar la nota, tanto en guitarra como en bajo.
 - El mástil resalta el acorde actual y el siguiente mientras suena la progresión,
   con barra de progreso por compás.
@@ -334,6 +350,10 @@ las semicorcheas mantengan una separación estable. Si el kit no carga, suena un
   - modo **manual** tocando una cuerda de la fila,
   - guía de afinación **↑ Sube / ↓ Baja**, cents, tolerancia de ±5 cents e
     indicador **EN TONO**,
+  - resolución robusta ante armónicos y octavas, con descarte de lecturas
+    imposibles en modo automático,
+  - lectura estabilizada: la cuerda se confirma en varias lecturas seguidas y
+    los cents se suavizan para evitar saltos,
   - botón **Empezar de nuevo** que reinicia la detección automática.
 - **Audio** de cuerda pulsada (Karplus–Strong) y sampler SF2 opcional para
   escuchar cada nota, con modo bajo.
@@ -373,8 +393,8 @@ las semicorcheas mantengan una separación estable. Si el kit no carga, suena un
     en cada cambio, incluso en canciones de más de 100 compases.
 - **Secuencia** de escala (subida y bajada) y **púa** de acordes.
 - **Patrones CAGED** seleccionables desde el mástil.
-- **Colores por grado** y **badges de grados** para reconocer la función de cada
-  nota de un vistazo.
+- **Colores por nota** en todos los módulos y **badges de grados** para
+  reconocer la función de cada nota de un vistazo.
 
 ---
 
@@ -390,7 +410,8 @@ El proyecto incluye tests JVM para la lógica que no depende de Android:
 - patrones de batería pop/rock, offsets por tempo y voz sintética de percusión,
 - cancionero, pasos de canción, playback y codec `.MDennys`,
 - geometría del mástil, voicings y detección de cejillas,
-- analizador de tono (YIN), afinador, guía de afinación y resolución de cuerda.
+- analizador de tono (YIN), afinador, guía de afinación, armónicos,
+  estabilización y resolución de cuerda.
 
 ### Módulos compartidos
 
