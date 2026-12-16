@@ -7,6 +7,7 @@ import apk.mavier.dguitar.domain.repository.ImprovisationRepository
 import apk.mavier.dguitar.domain.repository.SettingsRepository
 import apk.mavier.dguitar.domain.repository.SongbookRepository
 import apk.mavier.dguitar.domain.repository.SoundFontRepository
+import apk.mavier.dguitar.domain.repository.StrumPatternRepository
 import apk.mavier.dguitar.domain.usecase.BuildGuidedProgressionUseCase
 import apk.mavier.dguitar.domain.usecase.BuildHarmonicCircleUseCase
 import apk.mavier.dguitar.domain.usecase.BuildCircleOfFifthsUseCase
@@ -25,6 +26,9 @@ class DGuitarApp : Application(), DependencyProvider {
 
     override val songbookRepository: SongbookRepository
         get() = container.songbookRepository
+
+    override val strumPatternRepository: StrumPatternRepository
+        get() = container.strumPatternRepository
 
     override val harmonicCircleUseCase: BuildHarmonicCircleUseCase
         get() = container.harmonicCircleUseCase

@@ -41,12 +41,21 @@ data class DrumHit(
 data class DrumPattern(
     val id: String,
     val name: String,
-    val hits: List<DrumHit>
+    val hits: List<DrumHit>,
+    val stepsPerBar: Int = STEPS_PER_BAR,
+    val beatsPerBar: Int = BEATS_PER_BAR
 ) {
     init {
         require(id.isNotBlank()) { "El patrón necesita un id" }
         require(name.isNotBlank()) { "El patrón necesita un nombre" }
         require(hits.isNotEmpty()) { "El patrón no tiene golpes" }
+        require(beatsPerBar > 0) { "El patrón necesita compás" }
+        require(stepsPerBar in 1..STEPS_PER_BAR) {
+            "El patrón tiene pasos fuera del compás: $stepsPerBar"
+        }
+        require(hits.all { it.step < stepsPerBar }) {
+            "Hay golpes fuera de los pasos del patrón"
+        }
     }
 
     fun hitsAt(step: Int): List<DrumHit> = hits.filter { it.step == step }
@@ -147,6 +156,56 @@ object DrumPatterns {
         crash(0)
     )
 
+    val waltz = DrumPattern(
+        id = "waltz_34",
+        name = "Vals 3/4",
+        hits = listOf(
+            hit(0, DrumNotes.KICK, ACCENT),
+            hit(0, DrumNotes.CLOSED_HAT, NORMAL),
+            hit(4, DrumNotes.SNARE, NORMAL),
+            hit(4, DrumNotes.CLOSED_HAT, NORMAL),
+            hit(8, DrumNotes.SNARE, SOFT),
+            hit(8, DrumNotes.CLOSED_HAT, NORMAL)
+        ),
+        stepsPerBar = 12,
+        beatsPerBar = 3
+    )
+
+    val balladThreeFour = DrumPattern(
+        id = "ballad_34",
+        name = "Balada 3/4",
+        hits = listOf(
+            hit(0, DrumNotes.KICK, ACCENT),
+            hit(0, DrumNotes.CRASH, SOFT),
+            hit(2, DrumNotes.CLOSED_HAT, SOFT),
+            hit(4, DrumNotes.SNARE, NORMAL),
+            hit(4, DrumNotes.CLOSED_HAT, NORMAL),
+            hit(6, DrumNotes.CLOSED_HAT, SOFT),
+            hit(8, DrumNotes.SNARE, SOFT),
+            hit(8, DrumNotes.CLOSED_HAT, NORMAL),
+            hit(10, DrumNotes.CLOSED_HAT, SOFT)
+        ),
+        stepsPerBar = 12,
+        beatsPerBar = 3
+    )
+
+    val balladSixEight = DrumPattern(
+        id = "ballad_68",
+        name = "Balada 6/8",
+        hits = listOf(
+            hit(0, DrumNotes.KICK, ACCENT),
+            hit(0, DrumNotes.CRASH, SOFT),
+            hit(2, DrumNotes.CLOSED_HAT, NORMAL),
+            hit(4, DrumNotes.CLOSED_HAT, SOFT),
+            hit(6, DrumNotes.SNARE, ACCENT),
+            hit(6, DrumNotes.CLOSED_HAT, NORMAL),
+            hit(8, DrumNotes.CLOSED_HAT, SOFT),
+            hit(10, DrumNotes.CLOSED_HAT, NORMAL)
+        ),
+        stepsPerBar = 12,
+        beatsPerBar = 6
+    )
+
     val all: List<DrumPattern> = listOf(
         popBasic,
         popSixteenths,
@@ -155,12 +214,24 @@ object DrumPatterns {
         rockBasic,
         rockDriving,
         rockSixteenths,
-        halfTime
+        halfTime,
+        waltz,
+        balladThreeFour,
+        balladSixEight
     )
 
     fun find(id: String?): DrumPattern? = all.firstOrNull { it.id == id }
 
     fun default(): DrumPattern = popBasic
+
+    fun forMeter(meter: SongMeter): List<DrumPattern> =
+        all.filter {
+            it.stepsPerBar == meter.sixteenthsPerBar &&
+                it.beatsPerBar == meter.beatsPerBar
+        }
+
+    fun defaultFor(meter: SongMeter): DrumPattern? =
+        forMeter(meter).firstOrNull() ?: default()
 
     private fun pattern(
         id: String,

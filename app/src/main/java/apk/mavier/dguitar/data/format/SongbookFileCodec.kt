@@ -2,6 +2,7 @@ package apk.mavier.dguitar.data.format
 
 import apk.mavier.dguitar.domain.model.Song
 import apk.mavier.dguitar.domain.model.SongBar
+import apk.mavier.dguitar.domain.model.SongMeter
 import apk.mavier.dguitar.domain.model.SongPart
 import apk.mavier.dguitar.domain.model.SongPartType
 import apk.mavier.dguitar.domain.model.Songbook
@@ -14,20 +15,25 @@ import java.util.UUID
  *
  * {
  *   "format": "MDennys",
- *   "version": 1,
+ *   "version": 2,
  *   "songs": [{
  *     "title": "...", "artist": "...", "bpm": 96,
+ *     "meter": "FOUR_FOUR", "capo": 0, "transpose": 0,
+ *     "favorite": false, "drum": "", "strum": "",
  *     "parts": [{
  *       "name": "Verso 1", "type": "VERSO", "lyrics": "", "repeat": 1,
  *       "bars": [[{"root": 5, "quality": "", "bass": -1}]]
  *     }]
  *   }]
  * }
+ *
+ * Version 1 files are still accepted; the new fields fall back to their
+ * defaults so old exports open without losing anything.
  */
 object SongbookFileCodec {
 
     const val FORMAT = "MDennys"
-    const val VERSION = 1
+    const val VERSION = 2
     const val EXTENSION = "MDennys"
     const val MIME_TYPE = "application/octet-stream"
 
@@ -68,6 +74,12 @@ object SongbookFileCodec {
         objectValue.put("title", song.title)
         objectValue.put("artist", song.artist)
         objectValue.put("bpm", Songbook.normalizeBpm(song.bpm))
+        objectValue.put("meter", song.meter.name)
+        objectValue.put("capo", Songbook.normalizeCapo(song.capo))
+        objectValue.put("transpose", Songbook.normalizeTranspose(song.transpose))
+        objectValue.put("favorite", song.favorite)
+        objectValue.put("drum", song.drumPatternId.orEmpty())
+        objectValue.put("strum", song.strumPatternId.orEmpty())
         val partArray = JSONArray()
         song.parts.forEach { partArray.put(partToJson(it)) }
         objectValue.put("parts", partArray)
@@ -101,6 +113,7 @@ object SongbookFileCodec {
                     )
                 )
             }
+        val meter = SongMeter.fromName(objectValue.optString("meter", ""))
         return Song(
             id = UUID.randomUUID().toString(),
             title = title,
@@ -108,7 +121,17 @@ object SongbookFileCodec {
             bpm = Songbook.normalizeBpm(
                 objectValue.optInt("bpm", Songbook.DEFAULT_BPM)
             ),
-            parts = parts
+            parts = parts,
+            meter = meter,
+            capo = Songbook.normalizeCapo(objectValue.optInt("capo", 0)),
+            transpose = Songbook.normalizeTranspose(
+                objectValue.optInt("transpose", 0)
+            ),
+            favorite = objectValue.optBoolean("favorite", false),
+            drumPatternId = objectValue.optString("drum", "")
+                .takeIf { it.isNotBlank() },
+            strumPatternId = objectValue.optString("strum", "")
+                .takeIf { it.isNotBlank() }
         )
     }
 

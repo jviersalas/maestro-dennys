@@ -4,6 +4,7 @@ import apk.mavier.dguitar.domain.model.DrumHit
 import apk.mavier.dguitar.domain.model.DrumNotes
 import apk.mavier.dguitar.domain.model.DrumPattern
 import apk.mavier.dguitar.domain.model.DrumPatterns
+import apk.mavier.dguitar.domain.model.SongMeter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -76,5 +77,17 @@ class DrumPatternTest {
     @Test(expected = IllegalArgumentException::class)
     fun rejectsHitsOutsideTheBar() {
         DrumHit(step = 16, note = DrumNotes.KICK)
+    }
+
+    @Test
+    fun meterFiltersKeepThreeFourAndSixEightApart() {
+        val threeFour = DrumPatterns.forMeter(SongMeter.THREE_FOUR)
+        val sixEight = DrumPatterns.forMeter(SongMeter.SIX_EIGHT)
+        val fourFour = DrumPatterns.forMeter(SongMeter.FOUR_FOUR)
+
+        assertEquals(listOf("waltz_34", "ballad_34"), threeFour.map { it.id })
+        assertEquals(listOf("ballad_68"), sixEight.map { it.id })
+        assertTrue(fourFour.all { it.stepsPerBar == 16 })
+        assertTrue(fourFour.all { it.beatsPerBar == 4 })
     }
 }

@@ -54,6 +54,11 @@ class AudioSession(
         output.silence()
     }
 
+    /** Silences the instrument without cancelling queued percussion. */
+    fun silenceStrings() {
+        output.silenceStrings()
+    }
+
     fun loadPercussion(font: Sf2SoundFont?) {
         output.loadPercussionFont(font)
     }

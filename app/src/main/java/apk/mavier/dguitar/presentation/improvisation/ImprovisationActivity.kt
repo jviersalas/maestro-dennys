@@ -70,10 +70,27 @@ import apk.mavier.dguitar.domain.usecase.BuildGuidedProgressionUseCase
 import apk.mavier.dguitar.domain.usecase.GetImprovisationStepsUseCase
 import apk.mavier.dguitar.presentation.common.AudioSession
 import apk.mavier.dguitar.presentation.common.ChordPickerPanel
+import apk.mavier.dguitar.domain.model.StringSelection
 import apk.mavier.dguitar.presentation.common.ChordStringSelectionDialog
+import apk.mavier.dguitar.presentation.common.DrumKit
 import apk.mavier.dguitar.presentation.common.GuidedProgressionsDialogController
 import apk.mavier.dguitar.presentation.common.HandlerScheduler
 import apk.mavier.dguitar.presentation.common.instrumentLabel
+import apk.mavier.dguitar.presentation.common.toggleGuidedFavorite
+import apk.mavier.dguitar.presentation.guide.GuideCatalog
+import apk.mavier.dguitar.presentation.guide.GuideDefinition
+import apk.mavier.dguitar.presentation.guide.GuideIds
+import apk.mavier.dguitar.presentation.guide.GuideLaunchPolicy
+import apk.mavier.dguitar.presentation.guide.GuideLaunchSource
+import apk.mavier.dguitar.presentation.guide.GuideStep
+import apk.mavier.dguitar.presentation.guide.StepId
+import apk.mavier.dguitar.presentation.guide.android.GuideUi
+import apk.mavier.dguitar.presentation.guide.android.Guides
+import apk.mavier.dguitar.presentation.guide.android.SettingsGuideProgressStore
+import apk.mavier.dguitar.presentation.guide.android.guideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.putGuideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.takeGuideRequest
+import apk.mavier.dguitar.presentation.guide.android.viewTarget
 import apk.mavier.dguitar.presentation.learning.LearningMenuActivity
 import apk.mavier.dguitar.presentation.theme.ChordColorProvider
 import apk.mavier.dguitar.presentation.ui.FretboardView
@@ -84,6 +101,7 @@ class ImprovisationActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityImprovisationBinding
     private lateinit var audioSession: AudioSession
+    private lateinit var drumKit: DrumKit
     private lateinit var tuning: Tuning
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var improvisationRepository: ImprovisationRepository
@@ -131,6 +149,8 @@ class ImprovisationActivity : AppCompatActivity() {
     private lateinit var stringSelectionDialog: ChordStringSelectionDialog
     private var selectedStrings: Set<Int>? = null
     private lateinit var guidedController: GuidedProgressionsDialogController
+    private lateinit var guideProgress: SettingsGuideProgressStore
+    private lateinit var guideUi: GuideUi
     private var pendingGuidedAutoPlay = false
     private var loopPlayback = false
 
@@ -154,6 +174,8 @@ class ImprovisationActivity : AppCompatActivity() {
 
         val container = (application as DependencyProvider)
         settingsRepository = container.settingsRepository
+        guideProgress = SettingsGuideProgressStore(settingsRepository)
+        guideUi = Guides.attach(this, guideCatalog(), guideProgress)
         improvisationRepository = container.improvisationRepository
         soundFontRepository = container.soundFontRepository
         stepsUseCase = container.improvisationStepsUseCase
@@ -224,6 +246,11 @@ class ImprovisationActivity : AppCompatActivity() {
             bassMode = !isGuitar
         }
         audioSession.refresh()
+        drumKit = DrumKit(
+            soundFonts = soundFontRepository,
+            audioSession = audioSession,
+            isActive = { !isFinishing && !isDestroyed }
+        )
         loadDrumKit()
         stringSelectionDialog = ChordStringSelectionDialog(
             activity = this,
@@ -285,15 +312,19 @@ class ImprovisationActivity : AppCompatActivity() {
         binding.optionsButton.setOnClickListener { showOptionsDialog() }
         binding.optionsButton.isSelected = false
         binding.optionsButton.contentDescription = "Opciones de improvisación"
+        binding.helpButton.setOnClickListener { replayGuide() }
 
         guidedController = GuidedProgressionsDialogController(
             activity = this,
             useCase = guidedProgressionUseCase,
             keyProvider = { scaleRootPc },
             useFlatsProvider = { useFlats },
+            favoritesProvider = { settingsRepository.loadGuidedFavoriteIds() },
+            onToggleFavorite = { id -> settingsRepository.toggleGuidedFavorite(id) },
             onPractice = { guided, keyRootPc, loop ->
                 applyGuidedProgression(guided, keyRootPc, autoPlay = true, loop = loop)
-            }
+            },
+            guideProgress = guideProgress
         )
 
         val guidedId = intent.getStringExtra(EXTRA_GUIDED_ID)
@@ -310,6 +341,76 @@ class ImprovisationActivity : AppCompatActivity() {
             renderAll()
         }
         registerBackToMenu()
+        startFirstRunGuide(savedInstanceState)
+    }
+
+    private fun guideCatalog(): GuideCatalog = GuideCatalog.of(
+        GuideDefinition(
+            id = GuideIds.IMPROVISATION,
+            steps = listOf(
+                GuideStep(
+                    id = StepId("play"),
+                    title = getString(R.string.guide_improv_play_title),
+                    body = getString(R.string.guide_improv_play_body),
+                    target = viewTarget({ binding.playButton })
+                ),
+                GuideStep(
+                    id = StepId("tempo"),
+                    title = getString(R.string.guide_improv_tempo_title),
+                    body = getString(R.string.guide_improv_tempo_body),
+                    target = viewTarget({ binding.tempoButton })
+                ),
+                GuideStep(
+                    id = StepId("drums"),
+                    title = getString(R.string.guide_improv_drums_title),
+                    body = getString(R.string.guide_improv_drums_body),
+                    target = viewTarget({ binding.drumsButton })
+                ),
+                GuideStep(
+                    id = StepId("options"),
+                    title = getString(R.string.guide_improv_options_title),
+                    body = getString(R.string.guide_improv_options_body),
+                    target = viewTarget({ binding.optionsButton })
+                ),
+                GuideStep(
+                    id = StepId("fretboard"),
+                    title = getString(R.string.guide_improv_fretboard_title),
+                    body = getString(R.string.guide_improv_fretboard_body),
+                    target = viewTarget({ binding.improvFretboard })
+                )
+            )
+        )
+    )
+
+    private fun startFirstRunGuide(savedInstanceState: Bundle?) {
+        val restored = savedInstanceState?.guideSnapshot()
+            ?.let { guideUi.guides.restore(it) } == true
+        if (restored) return
+        val request = intent.takeGuideRequest()
+        if (request != null) {
+            guideUi.guides.start(request.guideId, request.source, GuideLaunchPolicy.Always)
+            return
+        }
+        if (savedInstanceState != null) return
+        if (intent.getStringExtra(EXTRA_GUIDED_ID) != null) return
+        guideUi.guides.start(
+            GuideIds.IMPROVISATION,
+            GuideLaunchSource.FirstRun,
+            GuideLaunchPolicy.OnlyIfUnseen
+        )
+    }
+
+    private fun replayGuide() {
+        guideUi.guides.start(
+            GuideIds.IMPROVISATION,
+            GuideLaunchSource.Manual,
+            GuideLaunchPolicy.Always
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putGuideSnapshot(guideUi.guides.snapshot())
     }
 
     private fun registerBackToMenu() {
@@ -349,6 +450,7 @@ class ImprovisationActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::guideUi.isInitialized) guideUi.close()
         super.onDestroy()
         if (::playbackController.isInitialized) playbackController.stop()
         progressionDialog?.dismiss()
@@ -1276,10 +1378,7 @@ class ImprovisationActivity : AppCompatActivity() {
     }
 
     private fun loadDrumKit() {
-        soundFontRepository.load(SoundProfile.bundledDrums) { font ->
-            if (isFinishing || isDestroyed) return@load
-            audioSession.loadPercussion(font)
-        }
+        drumKit.load()
     }
 
     private fun toggleDrums() {
@@ -1499,8 +1598,9 @@ class ImprovisationActivity : AppCompatActivity() {
                 selectedStrings,
                 R.string.chord_strings_improv_hint
             ) { picked ->
-                selectedStrings = picked
-                binding.improvFretboard.stringSelection = picked
+                val sanitized = StringSelection.normalize(picked, tuning.strings.size)
+                selectedStrings = sanitized
+                binding.improvFretboard.stringSelection = sanitized
                 renderOptionsDialog()
             }
         }
@@ -1659,13 +1759,7 @@ class ImprovisationActivity : AppCompatActivity() {
     private fun startDrumsForBar() {
         val pattern = drumPattern ?: return
         if (!drumsEnabled) return
-        pattern.hits.forEach { hit ->
-            audioSession.playPercussion(
-                note = hit.note,
-                velocity = hit.velocity,
-                delayMs = DrumPattern.offsetMs(hit.step, bpm)
-            )
-        }
+        drumKit.playBar(pattern, bpm)
     }
 
     private fun startMetronomeForBar() {

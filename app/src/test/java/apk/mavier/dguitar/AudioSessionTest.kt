@@ -35,7 +35,17 @@ class AudioSessionTest {
             plucks.add(stringIndex to midi)
         }
 
-        override fun silence() = Unit
+        override fun silence() {
+            fullSilences++
+            stringSilences++
+        }
+
+        var fullSilences = 0
+        var stringSilences = 0
+
+        override fun silenceStrings() {
+            stringSilences++
+        }
 
         override fun loadSoundFont(font: Sf2SoundFont?) {
             this.font = font
@@ -59,6 +69,12 @@ class AudioSessionTest {
         }
         override fun hasCompletedOnboarding(): Boolean = true
         override fun setOnboardingCompleted(completed: Boolean) = Unit
+        override fun loadGuidedFavoriteIds(): Set<String> = emptySet()
+        override fun saveGuidedFavoriteIds(ids: Set<String>) = Unit
+        override fun isGuideSeen(guideId: String): Boolean = false
+        override fun markGuideSeen(guideId: String) = Unit
+        override fun clearGuideSeen(guideId: String) = Unit
+        override fun clearAllGuides() = Unit
     }
 
     private class FakeSoundFonts : SoundFontRepository {
@@ -152,5 +168,20 @@ class AudioSessionTest {
         assertFalse(failed)
         assertEquals(SoundProfile.synthetic, session.profile)
         assertEquals(SoundKind.SYNTHETIC, settings.loadSoundProfile().kind)
+    }
+
+    @Test
+    fun silencingStringsKeepsQueuedPercussionAlive() {
+        val output = FakeOutput()
+        val session = session(
+            output,
+            FakeSettings(SoundProfile.synthetic),
+            FakeSoundFonts()
+        )
+
+        session.silenceStrings()
+
+        assertEquals(1, output.stringSilences)
+        assertEquals(0, output.fullSilences)
     }
 }

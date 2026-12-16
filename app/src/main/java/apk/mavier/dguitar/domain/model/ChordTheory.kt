@@ -10,7 +10,8 @@ data class ChordDiagramString(
     val fret: Int?,
     val noteName: String,
     val solfege: String,
-    val roleSemitone: Int?
+    val roleSemitone: Int?,
+    val pitchClass: Int? = null
 )
 
 data class ChordDiagramData(
@@ -295,7 +296,7 @@ object ChordTheory {
         for (stringIndex in tuning.strings.indices.reversed()) {
             val fret = voicing.frets[stringIndex]
             if (fret == null) {
-                strings.add(ChordDiagramString(null, "x", "x", null))
+                strings.add(ChordDiagramString(null, "x", "x", null, null))
             } else {
                 val pc = Pitch.pitchClass(tuning.strings[stringIndex].openMidi + fret)
                 strings.add(
@@ -307,7 +308,8 @@ object ChordTheory {
                         solfege = noteNameForPitchClass(
                             rootPc, quality, useFlats, pc, solfege = true
                         ),
-                        roleSemitone = quality.roleOf(rootPc, pc)
+                        roleSemitone = quality.roleOf(rootPc, pc),
+                        pitchClass = pc
                     )
                 )
             }

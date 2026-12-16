@@ -50,6 +50,20 @@ import apk.mavier.dguitar.presentation.common.HandlerScheduler
 import apk.mavier.dguitar.presentation.common.SoundFontCatalog
 import apk.mavier.dguitar.presentation.common.SoundFontFamily
 import apk.mavier.dguitar.presentation.common.instrumentLabel
+import apk.mavier.dguitar.presentation.guide.GuideCatalog
+import apk.mavier.dguitar.presentation.guide.GuideDefinition
+import apk.mavier.dguitar.presentation.guide.GuideIds
+import apk.mavier.dguitar.presentation.guide.GuideLaunchPolicy
+import apk.mavier.dguitar.presentation.guide.GuideLaunchSource
+import apk.mavier.dguitar.presentation.guide.GuideStep
+import apk.mavier.dguitar.presentation.guide.StepId
+import apk.mavier.dguitar.presentation.guide.android.GuideUi
+import apk.mavier.dguitar.presentation.guide.android.Guides
+import apk.mavier.dguitar.presentation.guide.android.SettingsGuideProgressStore
+import apk.mavier.dguitar.presentation.guide.android.guideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.putGuideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.takeGuideRequest
+import apk.mavier.dguitar.presentation.guide.android.viewTarget
 import apk.mavier.dguitar.presentation.modulation.ModulationAudioPlayer.PlayMode
 import apk.mavier.dguitar.presentation.ui.applySystemBarInsets
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -69,6 +83,8 @@ class ModulationActivity : AppCompatActivity() {
     private lateinit var synth: GuitarSynth
     private lateinit var audioPlayer: ModulationAudioPlayer
     private lateinit var playbackController: ModulationPlaybackController
+    private lateinit var guideProgress: SettingsGuideProgressStore
+    private lateinit var guideUi: GuideUi
 
     private val handler = Handler(Looper.getMainLooper())
     private val scheduler = HandlerScheduler(handler)
@@ -104,6 +120,7 @@ class ModulationActivity : AppCompatActivity() {
 
         val container = application as DependencyProvider
         settingsRepository = container.settingsRepository
+        guideProgress = SettingsGuideProgressStore(settingsRepository)
         soundFontRepository = container.soundFontRepository
         modulationUseCase = container.modulationUseCase
 
@@ -140,9 +157,75 @@ class ModulationActivity : AppCompatActivity() {
         }.getOrNull()
 
         setupScreens()
+        guideUi = Guides.attach(this, guideCatalog(), guideProgress)
+        binding.helpButton.setOnClickListener { replayGuide() }
         setupListeners()
         loadSoundProfile()
         renderAll()
+        startFirstRunGuide(savedInstanceState)
+    }
+
+    private fun guideCatalog(): GuideCatalog = GuideCatalog.of(
+        GuideDefinition(
+            id = GuideIds.MODULATION,
+            steps = listOf(
+                GuideStep(
+                    id = StepId("wheel"),
+                    title = getString(R.string.guide_modulation_wheel_title),
+                    body = getString(R.string.guide_modulation_wheel_body),
+                    target = viewTarget({ wheelScreen.wheelView }, paddingDp = 4f)
+                ),
+                GuideStep(
+                    id = StepId("route"),
+                    title = getString(R.string.guide_modulation_route_title),
+                    body = getString(R.string.guide_modulation_route_body),
+                    target = viewTarget({ binding.stepRoute })
+                ),
+                GuideStep(
+                    id = StepId("bridge"),
+                    title = getString(R.string.guide_modulation_bridge_title),
+                    body = getString(R.string.guide_modulation_bridge_body),
+                    target = viewTarget({ binding.stepBridge })
+                ),
+                GuideStep(
+                    id = StepId("practice"),
+                    title = getString(R.string.guide_modulation_practice_title),
+                    body = getString(R.string.guide_modulation_practice_body),
+                    target = viewTarget({ binding.stepPractice })
+                ),
+                GuideStep(
+                    id = StepId("next"),
+                    title = getString(R.string.guide_modulation_next_title),
+                    body = getString(R.string.guide_modulation_next_body),
+                    target = viewTarget({ binding.nextButton })
+                )
+            )
+        )
+    )
+
+    private fun startFirstRunGuide(savedInstanceState: Bundle?) {
+        val restored = savedInstanceState?.guideSnapshot()
+            ?.let { guideUi.guides.restore(it) } == true
+        if (restored) return
+        val request = intent.takeGuideRequest()
+        if (request != null) {
+            guideUi.guides.start(request.guideId, request.source, GuideLaunchPolicy.Always)
+            return
+        }
+        if (savedInstanceState != null) return
+        guideUi.guides.start(
+            GuideIds.MODULATION,
+            GuideLaunchSource.FirstRun,
+            GuideLaunchPolicy.OnlyIfUnseen
+        )
+    }
+
+    private fun replayGuide() {
+        guideUi.guides.start(
+            GuideIds.MODULATION,
+            GuideLaunchSource.Manual,
+            GuideLaunchPolicy.Always
+        )
     }
 
     override fun onResume() {
@@ -157,6 +240,7 @@ class ModulationActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::guideUi.isInitialized) guideUi.close()
         super.onDestroy()
         handler.removeCallbacksAndMessages(null)
         audioPlayer.stop()
@@ -173,6 +257,7 @@ class ModulationActivity : AppCompatActivity() {
         outState.putBoolean(STATE_CHALLENGE, challengeSolved)
         outState.putString(STATE_TYPE, routeType.name)
         outState.putString(STATE_VARIANT, chromaticVariant.name)
+        outState.putGuideSnapshot(guideUi.guides.snapshot())
     }
 
     private fun setupScreens() {

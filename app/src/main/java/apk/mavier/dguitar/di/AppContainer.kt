@@ -5,10 +5,12 @@ import apk.mavier.dguitar.data.repository.AndroidSoundFontRepository
 import apk.mavier.dguitar.data.repository.SharedPreferencesImprovisationRepository
 import apk.mavier.dguitar.data.repository.SharedPreferencesSettingsRepository
 import apk.mavier.dguitar.data.repository.SharedPreferencesSongbookRepository
+import apk.mavier.dguitar.data.repository.SharedPreferencesStrumPatternRepository
 import apk.mavier.dguitar.domain.repository.ImprovisationRepository
 import apk.mavier.dguitar.domain.repository.SettingsRepository
 import apk.mavier.dguitar.domain.repository.SongbookRepository
 import apk.mavier.dguitar.domain.repository.SoundFontRepository
+import apk.mavier.dguitar.domain.repository.StrumPatternRepository
 import apk.mavier.dguitar.domain.usecase.BuildGuidedProgressionUseCase
 import apk.mavier.dguitar.domain.usecase.BuildHarmonicCircleUseCase
 import apk.mavier.dguitar.domain.usecase.BuildCircleOfFifthsUseCase
@@ -24,6 +26,9 @@ class AppContainer(context: Context) {
 
     val songbookRepository: SongbookRepository =
         SharedPreferencesSongbookRepository(context)
+
+    val strumPatternRepository: StrumPatternRepository =
+        SharedPreferencesStrumPatternRepository(context)
 
     val harmonicCircleUseCase: BuildHarmonicCircleUseCase =
         BuildHarmonicCircleUseCase()

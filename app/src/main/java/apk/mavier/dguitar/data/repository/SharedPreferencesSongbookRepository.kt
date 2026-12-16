@@ -6,6 +6,7 @@ import apk.mavier.dguitar.data.format.SongChordJson
 import apk.mavier.dguitar.data.preferences.PreferenceKeys
 import apk.mavier.dguitar.domain.model.Song
 import apk.mavier.dguitar.domain.model.SongBar
+import apk.mavier.dguitar.domain.model.SongMeter
 import apk.mavier.dguitar.domain.model.SongPart
 import apk.mavier.dguitar.domain.model.SongPartType
 import apk.mavier.dguitar.domain.model.Songbook
@@ -102,6 +103,7 @@ class SharedPreferencesSongbookRepository(context: Context) : SongbookRepository
             val title = objectValue.optString("title", "Canción ${index + 1}")
                 .ifBlank { "Canción ${index + 1}" }
             val parts = parseParts(objectValue.optJSONArray("parts") ?: JSONArray())
+            val meter = SongMeter.fromName(objectValue.optString("meter", ""))
             result.add(
                 Song(
                     id = id,
@@ -110,7 +112,18 @@ class SharedPreferencesSongbookRepository(context: Context) : SongbookRepository
                     bpm = Songbook.normalizeBpm(
                         objectValue.optInt("bpm", Songbook.DEFAULT_BPM)
                     ),
-                    parts = parts
+                    parts = parts,
+                    meter = meter,
+                    capo = Songbook.normalizeCapo(objectValue.optInt("capo", 0)),
+                    transpose = Songbook.normalizeTranspose(
+                        objectValue.optInt("transpose", 0)
+                    ),
+                    favorite = objectValue.optBoolean("favorite", false),
+                    lastOpenedAt = objectValue.optLong("lastOpenedAt", 0L),
+                    drumPatternId = objectValue.optString("drum", "")
+                        .takeIf { it.isNotBlank() },
+                    strumPatternId = objectValue.optString("strum", "")
+                        .takeIf { it.isNotBlank() }
                 )
             )
         }
@@ -177,6 +190,13 @@ class SharedPreferencesSongbookRepository(context: Context) : SongbookRepository
             objectValue.put("title", song.title)
             objectValue.put("artist", song.artist)
             objectValue.put("bpm", Songbook.normalizeBpm(song.bpm))
+            objectValue.put("meter", song.meter.name)
+            objectValue.put("capo", Songbook.normalizeCapo(song.capo))
+            objectValue.put("transpose", Songbook.normalizeTranspose(song.transpose))
+            objectValue.put("favorite", song.favorite)
+            objectValue.put("lastOpenedAt", song.lastOpenedAt)
+            objectValue.put("drum", song.drumPatternId.orEmpty())
+            objectValue.put("strum", song.strumPatternId.orEmpty())
             objectValue.put("parts", partsToJson(song.parts))
             array.put(objectValue)
         }

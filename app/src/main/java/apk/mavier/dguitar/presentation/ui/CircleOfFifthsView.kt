@@ -13,6 +13,8 @@ import androidx.core.graphics.withRotation
 import apk.mavier.dguitar.R
 import apk.mavier.dguitar.domain.model.CircleKey
 import apk.mavier.dguitar.domain.model.CircleOfFifths
+import apk.mavier.dguitar.presentation.theme.ChordColorProvider
+import apk.mavier.dguitar.presentation.theme.NoteColorProvider
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -83,7 +85,6 @@ class CircleOfFifthsView @JvmOverloads constructor(
     private val textSecondary = context.getColor(R.color.text_secondary)
     private val textMuted = context.getColor(R.color.text_muted)
     private val activeColor = context.getColor(R.color.circle_active)
-    private val chordColor = context.getColor(R.color.circle_chord)
     private val accentColor = context.getColor(R.color.accent)
     private val sharpColor = context.getColor(R.color.circle_sharp)
     private val flatColor = context.getColor(R.color.circle_flat)
@@ -183,13 +184,15 @@ class CircleOfFifthsView @JvmOverloads constructor(
             val isSelected = index == selectedIndex
             val isChordMajor = index in chordMajorIndices
             val isChordMinor = index in chordMinorIndices
+            val majorNoteColor = ChordColorProvider.baseColor(keys[index].majorPc)
+            val minorNoteColor = ChordColorProvider.baseColor(keys[index].minorPc)
 
             // Major ring.
             val majorFill = when {
                 isPressed -> accentColor
                 isSelected && activeMajor -> activeColor
-                isChordMajor -> chordColor
-                isSelected -> chordColor
+                isChordMajor -> majorNoteColor
+                isSelected -> majorNoteColor
                 else -> null
             }
             if (majorFill != null) {
@@ -200,8 +203,8 @@ class CircleOfFifthsView @JvmOverloads constructor(
             val minorFill = when {
                 isPressed -> accentColor
                 isSelected && !activeMajor -> activeColor
-                isChordMinor -> chordColor
-                isSelected -> chordColor
+                isChordMinor -> minorNoteColor
+                isSelected -> minorNoteColor
                 else -> null
             }
             if (minorFill != null) {
@@ -234,10 +237,13 @@ class CircleOfFifthsView @JvmOverloads constructor(
             val isChordMajor = index in chordMajorIndices
             val isChordMinor = index in chordMinorIndices
             val row = keys[index]
+            val majorNoteColor = ChordColorProvider.baseColor(row.majorPc)
+            val minorNoteColor = ChordColorProvider.baseColor(row.minorPc)
 
             textPaint.color = when {
                 pressed -> textPrimary
-                isChordMajor || (selected && activeMajor) -> onActiveText
+                selected && activeMajor -> onActiveText
+                isChordMajor || selected -> NoteColorProvider.textColorFor(majorNoteColor)
                 else -> textPrimary
             }
             drawRingText(
@@ -250,7 +256,8 @@ class CircleOfFifthsView @JvmOverloads constructor(
             textPaint.textSize = radius * MINOR_TEXT * fontScale
             textPaint.color = when {
                 pressed -> textPrimary
-                isChordMinor || (selected && !activeMajor) -> onActiveText
+                selected && !activeMajor -> onActiveText
+                isChordMinor || selected -> NoteColorProvider.textColorFor(minorNoteColor)
                 else -> textSecondary
             }
             drawRingText(

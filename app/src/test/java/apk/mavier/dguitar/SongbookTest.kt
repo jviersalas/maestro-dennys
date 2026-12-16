@@ -4,6 +4,7 @@ import apk.mavier.dguitar.domain.model.Chords
 import apk.mavier.dguitar.domain.model.Song
 import apk.mavier.dguitar.domain.model.SongBar
 import apk.mavier.dguitar.domain.model.SongChord
+import apk.mavier.dguitar.domain.model.SongMeter
 import apk.mavier.dguitar.domain.model.SongPart
 import apk.mavier.dguitar.domain.model.SongPartType
 import apk.mavier.dguitar.domain.model.Songbook
@@ -225,5 +226,63 @@ class SongbookTest {
         assertEquals(51, song.parts.sumOf { it.bars.size })
         assertTrue(song.parts.any { part -> part.bars.any { it.chords.size == 4 } })
         assertTrue(song.parts.any { part -> part.chords.any { it.bassPc != null } })
+    }
+
+    @Test
+    fun threeFourBarsLastThreeBeats() {
+        val song = Song(
+            id = "waltz",
+            title = "Vals",
+            meter = SongMeter.THREE_FOUR,
+            parts = listOf(
+                SongPart(
+                    name = "Verso",
+                    type = SongPartType.VERSO,
+                    bars = listOf(
+                        SongBar(listOf(SongChord(0, Chords.MAJOR))),
+                        SongBar(
+                            listOf(
+                                SongChord(5, Chords.MAJOR),
+                                SongChord(7, Chords.MAJOR)
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val steps = Songbook.steps(song)
+
+        assertEquals(listOf(3.0, 1.5, 1.5), steps.map { it.durationBeats })
+    }
+
+    @Test
+    fun sixEightCountsSixEighthNotePulses() {
+        val song = Song(
+            id = "six-eight",
+            title = "Seis por ocho",
+            meter = SongMeter.SIX_EIGHT,
+            parts = listOf(
+                SongPart(
+                    name = "Verso",
+                    type = SongPartType.VERSO,
+                    bars = listOf(SongBar(listOf(SongChord(0, Chords.MAJOR))))
+                )
+            )
+        )
+
+        assertEquals(listOf(6.0), Songbook.steps(song).map { it.durationBeats })
+    }
+
+    @Test
+    fun newFeaturesKeepTheirDefaults() {
+        val song = Songbook.newSong("Prueba", "Autor")
+
+        assertEquals(SongMeter.FOUR_FOUR, song.meter)
+        assertEquals(0, song.capo)
+        assertEquals(0, song.transpose)
+        assertEquals(false, song.favorite)
+        assertEquals(null, song.drumPatternId)
+        assertEquals(null, song.strumPatternId)
     }
 }

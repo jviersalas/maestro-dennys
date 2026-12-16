@@ -47,6 +47,15 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/helpButton"
+            style="@style/ChipButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/guide_help_description"
+            android:text="@string/guide_help_chip" />
+
+        <TextView
             android:id="@+id/changeInstrumentButton"
             style="@style/ChipButton"
             android:layout_width="wrap_content"
@@ -78,4 +87,16 @@
             android:gravity="center_vertical"
             android:orientation="horizontal" />
     </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/creditsButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:paddingBottom="4dp"
+        android:paddingTop="4dp"
+        android:text="@string/credits_footer"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
 </LinearLayout>

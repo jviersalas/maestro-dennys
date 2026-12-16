@@ -312,7 +312,7 @@ class ChordDiagramView @JvmOverloads constructor(
 
             val x = left + index * step
             val y = gridTop + (row + 0.5f) * rowHeight
-            val fill = string.roleSemitone?.let { NoteColorProvider.chordRoleColor(it) }
+            val fill = string.pitchClass?.let { NoteColorProvider.noteColor(it) }
                 ?: NoteColorProvider.ATTENUATED_FILL
             dotPaint.color = fill
             canvas.drawCircle(x, y, maxRadius, dotPaint)

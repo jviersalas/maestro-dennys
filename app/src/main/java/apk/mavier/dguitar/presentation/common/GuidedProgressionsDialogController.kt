@@ -19,6 +19,17 @@ import apk.mavier.dguitar.databinding.ItemGuidedProgressionBinding
 import apk.mavier.dguitar.domain.model.GuidedProgression
 import apk.mavier.dguitar.domain.model.Pitch
 import apk.mavier.dguitar.domain.usecase.BuildGuidedProgressionUseCase
+import apk.mavier.dguitar.presentation.guide.GuideCatalog
+import apk.mavier.dguitar.presentation.guide.GuideDefinition
+import apk.mavier.dguitar.presentation.guide.GuideIds
+import apk.mavier.dguitar.presentation.guide.GuideLaunchPolicy
+import apk.mavier.dguitar.presentation.guide.GuideLaunchSource
+import apk.mavier.dguitar.presentation.guide.GuideProgressStore
+import apk.mavier.dguitar.presentation.guide.GuideStep
+import apk.mavier.dguitar.presentation.guide.StepId
+import apk.mavier.dguitar.presentation.guide.android.GuideUi
+import apk.mavier.dguitar.presentation.guide.android.Guides
+import apk.mavier.dguitar.presentation.guide.android.viewTarget
 import apk.mavier.dguitar.presentation.theme.ChordColorProvider
 
 class GuidedProgressionsDialogController(
@@ -26,11 +37,17 @@ class GuidedProgressionsDialogController(
     private val useCase: BuildGuidedProgressionUseCase,
     private val keyProvider: () -> Int,
     private val useFlatsProvider: () -> Boolean,
-    private val onPractice: (GuidedProgression, Int, Boolean) -> Unit
+    private val favoritesProvider: () -> Set<String>,
+    private val onToggleFavorite: (String) -> Boolean,
+    private val onPractice: (GuidedProgression, Int, Boolean) -> Unit,
+    private val guideProgress: GuideProgressStore
 ) {
 
     private var loopRequested = false
     private var selectedStyle: String? = null
+    private var showFavoritesOnly = false
+    private var favoritesChip: TextView? = null
+    private var guideUi: GuideUi? = null
 
     fun show() {
         val dialogBinding = DialogGuidedProgressionsBinding.inflate(activity.layoutInflater)
@@ -38,6 +55,10 @@ class GuidedProgressionsDialogController(
         val dialog = MaterialAlertDialogBuilder(activity)
             .setView(dialogBinding.root)
             .setNegativeButton(R.string.close, null)
+            .setOnDismissListener {
+                guideUi?.close()
+                guideUi = null
+            }
             .create()
 
         dialogBinding.guidedLoopSwitch.isChecked = loopRequested
@@ -79,8 +100,63 @@ class GuidedProgressionsDialogController(
             dialogBinding.guidedStyleRow.addView(chip)
         }
 
+        val favorites = createKeyChip()
+        favorites.text = activity.getString(R.string.guided_favorites)
+        favorites.contentDescription = activity.getString(R.string.guided_favorites)
+        favorites.setOnClickListener {
+            showFavoritesOnly = !showFavoritesOnly
+            render(dialogBinding, keyRootPc, chips, styleChips, dialog)
+        }
+        favoritesChip = favorites
+        dialogBinding.guidedStyleRow.addView(favorites)
+
         render(dialogBinding, keyRootPc, chips, styleChips, dialog)
         dialog.show()
+        attachGuide(dialog, dialogBinding)
+    }
+
+    private fun attachGuide(
+        dialog: AlertDialog,
+        dialogBinding: DialogGuidedProgressionsBinding
+    ) {
+        val catalog = GuideCatalog.of(
+            GuideDefinition(
+                id = GuideIds.GUIDED_PROGRESSIONS,
+                steps = listOf(
+                    GuideStep(
+                        id = StepId("key"),
+                        title = activity.getString(R.string.guide_guided_key_title),
+                        body = activity.getString(R.string.guide_guided_key_body),
+                        target = viewTarget({ dialogBinding.guidedKeyRow }, paddingDp = 4f)
+                    ),
+                    GuideStep(
+                        id = StepId("style"),
+                        title = activity.getString(R.string.guide_guided_style_title),
+                        body = activity.getString(R.string.guide_guided_style_body),
+                        target = viewTarget({ dialogBinding.guidedStyleRow }, paddingDp = 4f)
+                    ),
+                    GuideStep(
+                        id = StepId("loop"),
+                        title = activity.getString(R.string.guide_guided_loop_title),
+                        body = activity.getString(R.string.guide_guided_loop_body),
+                        target = viewTarget({ dialogBinding.guidedLoopSwitch }, paddingDp = 4f)
+                    ),
+                    GuideStep(
+                        id = StepId("practice"),
+                        title = activity.getString(R.string.guide_guided_practice_title),
+                        body = activity.getString(R.string.guide_guided_practice_body),
+                        target = viewTarget({ dialogBinding.guidedList }, paddingDp = 4f)
+                    )
+                )
+            )
+        )
+        val ui = Guides.attach(dialog, catalog, guideProgress)
+        guideUi = ui
+        ui.guides.start(
+            GuideIds.GUIDED_PROGRESSIONS,
+            GuideLaunchSource.FirstRun,
+            GuideLaunchPolicy.OnlyIfUnseen
+        )
     }
 
     private fun render(
@@ -91,10 +167,12 @@ class GuidedProgressionsDialogController(
         dialog: AlertDialog
     ) {
         val useFlats = useFlatsProvider()
+        val favorites = favoritesProvider()
         val allProgressions = useCase.all()
-        val progressions = selectedStyle?.let { style ->
-            allProgressions.filter { styleGroup(it) == style }
-        } ?: allProgressions
+        val progressions = allProgressions
+            .filter { selectedStyle == null || styleGroup(it) == selectedStyle }
+            .filter { !showFavoritesOnly || it.id in favorites }
+        favoritesChip?.isSelected = showFavoritesOnly
         dialogBinding.guidedSubtitle.text = activity.getString(
             R.string.guided_subtitle_value,
             Pitch.name(keyRootPc, useFlats),
@@ -141,6 +219,19 @@ class GuidedProgressionsDialogController(
                     R.string.suggested_scale,
                     progression.scaleLabel(keyRootPc, useFlats)
                 )
+                val favorite = progression.id in favorites
+                row.guidedFavorite.text = activity.getString(
+                    if (favorite) R.string.favorite_on else R.string.favorite_off
+                )
+                row.guidedFavorite.isSelected = favorite
+                row.guidedFavorite.contentDescription = activity.getString(
+                    if (favorite) R.string.favorite_remove else R.string.favorite_add,
+                    progression.name
+                )
+                row.guidedFavorite.setOnClickListener {
+                    onToggleFavorite(progression.id)
+                    render(dialogBinding, keyRootPc, chips, styleChips, dialog)
+                }
                 row.practiceButton.contentDescription = activity.getString(
                     R.string.guided_practice_description,
                     progression.name,
@@ -152,6 +243,17 @@ class GuidedProgressionsDialogController(
                 }
                 dialogBinding.guidedList.addView(row.root)
             }
+        }
+
+        if (progressions.isEmpty()) {
+            dialogBinding.guidedList.addView(
+                TextView(activity).apply {
+                    text = activity.getString(R.string.guided_favorites_empty)
+                    setTextColor(ContextCompat.getColor(activity, R.color.text_muted))
+                    textSize = 12f
+                    setPadding(0, dp(12), 0, dp(4))
+                }
+            )
         }
     }
 

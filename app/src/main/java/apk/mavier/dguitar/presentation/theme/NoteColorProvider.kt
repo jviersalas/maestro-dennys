@@ -2,33 +2,34 @@ package apk.mavier.dguitar.presentation.theme
 
 object NoteColorProvider {
 
-    const val ROOT = 0xFF7C5CFF.toInt()
     const val NEUTRAL_FILL = 0xFFF3EFE6.toInt()
     const val NEUTRAL_TEXT = 0xFF161616.toInt()
     const val ATTENUATED_FILL = 0xFF9E9AA4.toInt()
     const val NEUTRAL_TEXT_LIGHT = 0xFFBDB7C8.toInt()
 
-    private val SCALE_PALETTE = intArrayOf(
-        0xFF2F9E8F.toInt(),
-        0xFF3F8FD6.toInt(),
-        0xFFCF9A2B.toInt(),
-        0xFFCE5A5A.toInt(),
-        0xFF5FA463.toInt(),
-        0xFF9B5FC0.toInt(),
-        0xFFD27A45.toInt()
+    /**
+     * One colour per pitch class, inspired by the classic note-colour chart:
+     * C red, D orange, E yellow, F green, G teal, A blue, B purple, with
+     * distinct shades for the accidentals.
+     */
+    private val NOTE_PALETTE = intArrayOf(
+        0xFFE53935.toInt(), // C  rojo
+        0xFFD81B60.toInt(), // C# / Db
+        0xFFFB8C00.toInt(), // D  naranja
+        0xFFE65100.toInt(), // D# / Eb
+        0xFFFDD835.toInt(), // E  amarillo
+        0xFF43A047.toInt(), // F  verde
+        0xFF2E7D32.toInt(), // F# / Gb
+        0xFF00897B.toInt(), // G  verde azulado
+        0xFF00ACC1.toInt(), // G# / Ab
+        0xFF1E88E5.toInt(), // A  azul
+        0xFF3949AB.toInt(), // A# / Bb
+        0xFF8E24AA.toInt()  // B  morado
     )
 
-    fun scaleDegreeColor(degree: Int): Int {
-        if (degree <= 1) return ROOT
-        return SCALE_PALETTE[(degree - 2) % SCALE_PALETTE.size]
-    }
-
-    fun chordRoleColor(relativeSemitones: Int): Int = when (((relativeSemitones % 12) + 12) % 12) {
-        0 -> ROOT
-        3, 4 -> 0xFF3F8FD6.toInt()
-        6, 7, 8 -> 0xFF2F9E8F.toInt()
-        10, 11 -> 0xFFCF9A2B.toInt()
-        else -> 0xFFCE5A5A.toInt()
+    fun noteColor(pitchClass: Int): Int {
+        val pc = ((pitchClass % 12) + 12) % 12
+        return NOTE_PALETTE[pc]
     }
 
     fun textColorFor(fill: Int): Int {

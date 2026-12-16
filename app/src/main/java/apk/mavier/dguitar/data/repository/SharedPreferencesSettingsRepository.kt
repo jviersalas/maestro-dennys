@@ -115,6 +115,43 @@ class SharedPreferencesSettingsRepository(context: Context) : SettingsRepository
         prefs.edit().putBoolean(PreferenceKeys.ONBOARDING_COMPLETED, completed).apply()
     }
 
+    override fun loadGuidedFavoriteIds(): Set<String> =
+        prefs.getStringSet(PreferenceKeys.GUIDED_FAVORITES, emptySet())
+            ?.toSet()
+            .orEmpty()
+
+    override fun saveGuidedFavoriteIds(ids: Set<String>) {
+        prefs.edit()
+            .putStringSet(PreferenceKeys.GUIDED_FAVORITES, ids.toSet())
+            .apply()
+    }
+
+    override fun isGuideSeen(guideId: String): Boolean =
+        prefs.getStringSet(PreferenceKeys.SEEN_GUIDES, emptySet())
+            ?.contains(guideId) == true
+
+    override fun markGuideSeen(guideId: String) {
+        val seen = prefs.getStringSet(PreferenceKeys.SEEN_GUIDES, emptySet())
+            ?.toMutableSet()
+            ?: mutableSetOf()
+        if (seen.add(guideId)) {
+            prefs.edit().putStringSet(PreferenceKeys.SEEN_GUIDES, seen).apply()
+        }
+    }
+
+    override fun clearGuideSeen(guideId: String) {
+        val seen = prefs.getStringSet(PreferenceKeys.SEEN_GUIDES, emptySet())
+            ?.toMutableSet()
+            ?: return
+        if (seen.remove(guideId)) {
+            prefs.edit().putStringSet(PreferenceKeys.SEEN_GUIDES, seen).apply()
+        }
+    }
+
+    override fun clearAllGuides() {
+        prefs.edit().remove(PreferenceKeys.SEEN_GUIDES).apply()
+    }
+
     override fun loadSoundProfile(): SoundProfile =
         SoundProfileCodec.parse(prefs.getString(PreferenceKeys.SOUND_PROFILE, null))
 

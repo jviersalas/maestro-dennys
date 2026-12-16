@@ -3,16 +3,25 @@ package apk.mavier.dguitar.presentation.main
 import apk.mavier.dguitar.R
 
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
+import android.view.Gravity
 import android.view.Menu
 import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
@@ -22,15 +31,24 @@ import androidx.core.view.WindowCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import apk.mavier.dguitar.core.audio.GuitarSynth
 import apk.mavier.dguitar.databinding.ActivityMainBinding
+import apk.mavier.dguitar.databinding.DialogScalePickerBinding
 import apk.mavier.dguitar.domain.di.DependencyProvider
 import apk.mavier.dguitar.domain.model.ChordTheory
 import apk.mavier.dguitar.domain.model.FretboardConfig
 import apk.mavier.dguitar.domain.model.HarmonicChord
 import apk.mavier.dguitar.domain.model.Pitch
+import apk.mavier.dguitar.domain.model.ScaleFamilies
+import apk.mavier.dguitar.domain.model.ScaleFamily
 import apk.mavier.dguitar.domain.model.Scales
 import apk.mavier.dguitar.domain.model.SequencePositions
+import apk.mavier.dguitar.domain.model.SingleStringScale
 import apk.mavier.dguitar.domain.model.SoundProfile
+import apk.mavier.dguitar.domain.model.StringSelection
 import apk.mavier.dguitar.domain.model.SongChord
+import apk.mavier.dguitar.domain.model.SongMeter
+import apk.mavier.dguitar.domain.model.StrumDirection
+import apk.mavier.dguitar.domain.model.StrumPattern
+import apk.mavier.dguitar.domain.model.StrumPatterns
 import apk.mavier.dguitar.domain.model.Tunings
 import apk.mavier.dguitar.domain.model.ViewMode
 import apk.mavier.dguitar.domain.repository.SettingsRepository
@@ -45,11 +63,29 @@ import apk.mavier.dguitar.presentation.common.HandlerScheduler
 import apk.mavier.dguitar.presentation.common.NoteSequencePlayer
 import apk.mavier.dguitar.presentation.common.NoteStep
 import apk.mavier.dguitar.presentation.common.SoundFontFamily
+import apk.mavier.dguitar.presentation.common.CreditsDialog
 import apk.mavier.dguitar.presentation.common.SoundProfileDialogController
 import apk.mavier.dguitar.presentation.common.SongChordPickerDialog
 import apk.mavier.dguitar.presentation.common.instrumentLabel
 import apk.mavier.dguitar.presentation.common.showLabeledMenu
 import apk.mavier.dguitar.presentation.common.soundProfileLabel
+import apk.mavier.dguitar.presentation.common.toggleGuidedFavorite
+import apk.mavier.dguitar.presentation.guide.GuideCatalog
+import apk.mavier.dguitar.presentation.guide.GuideDefinition
+import apk.mavier.dguitar.presentation.guide.GuideIds
+import apk.mavier.dguitar.presentation.guide.GuideLaunchPolicy
+import apk.mavier.dguitar.presentation.guide.GuideLaunchSource
+import apk.mavier.dguitar.presentation.guide.GuideRequest
+import apk.mavier.dguitar.presentation.guide.GuideStep
+import apk.mavier.dguitar.presentation.guide.StepId
+import apk.mavier.dguitar.presentation.guide.android.GuideUi
+import apk.mavier.dguitar.presentation.guide.android.Guides
+import apk.mavier.dguitar.presentation.guide.android.SettingsGuideProgressStore
+import apk.mavier.dguitar.presentation.guide.android.guideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.putGuideRequest
+import apk.mavier.dguitar.presentation.guide.android.putGuideSnapshot
+import apk.mavier.dguitar.presentation.guide.android.takeGuideRequest
+import apk.mavier.dguitar.presentation.guide.android.viewTarget
 import apk.mavier.dguitar.presentation.improvisation.ImprovisationActivity
 import apk.mavier.dguitar.presentation.learning.LearningMenuActivity
 import apk.mavier.dguitar.presentation.theme.ChordColorProvider
@@ -70,6 +106,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var chordPickerDialog: SongChordPickerDialog
     private lateinit var guidedController: GuidedProgressionsDialogController
     private lateinit var soundProfileDialog: SoundProfileDialogController
+    private lateinit var guideProgress: SettingsGuideProgressStore
+    private lateinit var guideUi: GuideUi
     private lateinit var importSoundFontLauncher: ActivityResultLauncher<Array<String>>
     private var config = FretboardConfig()
     private var selectedStrings: Set<Int>? = null
@@ -78,6 +116,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var strumPlayer: NoteSequencePlayer
     private lateinit var chordAudition: ChordAudition
     private var sequencePlaying = false
+    private val strumHandler = Handler(Looper.getMainLooper())
+    private var strumLoopRunnable: Runnable? = null
+    private var strumPracticeActive = false
+    private var strumPracticeId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,6 +130,8 @@ class MainActivity : AppCompatActivity() {
 
         val container = (application as DependencyProvider)
         settingsRepository = container.settingsRepository
+        guideProgress = SettingsGuideProgressStore(settingsRepository)
+        guideUi = Guides.attach(this, guideCatalog(), guideProgress)
         soundFontRepository = container.soundFontRepository
         harmonicCircleUseCase = container.harmonicCircleUseCase
         guidedProgressionUseCase = container.guidedProgressionUseCase
@@ -152,6 +196,8 @@ class MainActivity : AppCompatActivity() {
             useCase = guidedProgressionUseCase,
             keyProvider = { config.rootPc },
             useFlatsProvider = { config.useFlats },
+            favoritesProvider = { settingsRepository.loadGuidedFavoriteIds() },
+            onToggleFavorite = { id -> settingsRepository.toggleGuidedFavorite(id) },
             onPractice = { progression, keyRootPc, loop ->
                 startActivity(
                     Intent(this, ImprovisationActivity::class.java).apply {
@@ -160,7 +206,8 @@ class MainActivity : AppCompatActivity() {
                         putExtra(ImprovisationActivity.EXTRA_GUIDED_LOOP, loop)
                     }
                 )
-            }
+            },
+            guideProgress = guideProgress
         )
 
         importSoundFontLauncher = registerForActivityResult(
@@ -204,7 +251,7 @@ class MainActivity : AppCompatActivity() {
             override fun onFinished() = Unit
         }
         chordAudition = ChordAudition(
-            silenceNotes = { audioSession.silence() },
+            silenceNotes = { audioSession.silenceStrings() },
             player = strumPlayer,
             tuning = { config.tuning }
         )
@@ -239,9 +286,16 @@ class MainActivity : AppCompatActivity() {
         }
         binding.menuButton.setOnClickListener { openLearningMenu() }
         binding.settingsButton.setOnClickListener { showSettingsMenu(it) }
+        binding.helpButton.setOnClickListener { replayCurrentGuide() }
         binding.scaleButton.setOnClickListener { showScaleOrChordMenu(it) }
         binding.sequenceButton.setOnClickListener { toggleSequence() }
-        binding.strumButton.setOnClickListener { strumChord() }
+        binding.strumButton.setOnClickListener {
+            if (strumPracticeActive) stopStrumPractice() else strumChord()
+        }
+        binding.strumButton.setOnLongClickListener {
+            showStrumPracticeDialog()
+            true
+        }
         binding.guideButton.setOnClickListener { chordGuideController.show() }
         binding.stringsButton.setOnClickListener {
             val hintRes = if (config.mode == ViewMode.SCALE) {
@@ -272,6 +326,116 @@ class MainActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_OPEN_CIRCLE, false)) {
             binding.root.post { if (!isFinishing) openHarmonicModule() }
         }
+        startFirstRunGuide(savedInstanceState)
+    }
+
+    private fun guideCatalog(): GuideCatalog = GuideCatalog.of(chordsGuide(), scalesGuide())
+
+    private fun chordsGuide(): GuideDefinition = GuideDefinition(
+        id = GuideIds.CHORDS,
+        steps = listOf(
+            GuideStep(
+                id = StepId("root"),
+                title = getString(R.string.guide_chords_root_title),
+                body = getString(R.string.guide_chords_root_body),
+                target = viewTarget({ binding.rootButton })
+            ),
+            GuideStep(
+                id = StepId("picker"),
+                title = getString(R.string.guide_chords_picker_title),
+                body = getString(R.string.guide_chords_picker_body),
+                target = viewTarget({ binding.scaleButton })
+            ),
+            GuideStep(
+                id = StepId("strum"),
+                title = getString(R.string.guide_chords_strum_title),
+                body = getString(R.string.guide_chords_strum_body),
+                target = viewTarget({ binding.strumButton })
+            ),
+            GuideStep(
+                id = StepId("strings"),
+                title = getString(R.string.guide_chords_strings_title),
+                body = getString(R.string.guide_chords_strings_body),
+                target = viewTarget({ binding.stringsButton })
+            ),
+            GuideStep(
+                id = StepId("fretboard"),
+                title = getString(R.string.guide_chords_fretboard_title),
+                body = getString(R.string.guide_chords_fretboard_body),
+                target = viewTarget({ binding.fretboard })
+            )
+        )
+    )
+
+    private fun scalesGuide(): GuideDefinition = GuideDefinition(
+        id = GuideIds.SCALES,
+        steps = listOf(
+            GuideStep(
+                id = StepId("root"),
+                title = getString(R.string.guide_scales_root_title),
+                body = getString(R.string.guide_scales_root_body),
+                target = viewTarget({ binding.rootButton })
+            ),
+            GuideStep(
+                id = StepId("picker"),
+                title = getString(R.string.guide_scales_picker_title),
+                body = getString(R.string.guide_scales_picker_body),
+                target = viewTarget({ binding.scaleButton })
+            ),
+            GuideStep(
+                id = StepId("sequence"),
+                title = getString(R.string.guide_scales_sequence_title),
+                body = getString(R.string.guide_scales_sequence_body),
+                target = viewTarget({ binding.sequenceButton })
+            ),
+            GuideStep(
+                id = StepId("guided"),
+                title = getString(R.string.guide_scales_guided_title),
+                body = getString(R.string.guide_scales_guided_body),
+                target = viewTarget({ binding.guidedButton })
+            ),
+            GuideStep(
+                id = StepId("fretboard"),
+                title = getString(R.string.guide_scales_fretboard_title),
+                body = getString(R.string.guide_scales_fretboard_body),
+                target = viewTarget({ binding.fretboard })
+            )
+        )
+    )
+
+    private fun startFirstRunGuide(savedInstanceState: Bundle?) {
+        val restored = savedInstanceState?.guideSnapshot()
+            ?.let { guideUi.guides.restore(it) } == true
+        if (restored) return
+        val request = intent.takeGuideRequest()
+        if (request != null) {
+            guideUi.guides.start(request.guideId, request.source, GuideLaunchPolicy.Always)
+            return
+        }
+        if (savedInstanceState != null) return
+        val openGuided = intent.getBooleanExtra(EXTRA_OPEN_GUIDED, false) &&
+            config.mode == ViewMode.SCALE
+        if (openGuided) return
+        val guideId = if (config.mode == ViewMode.CHORD) GuideIds.CHORDS else GuideIds.SCALES
+        guideUi.guides.start(
+            guideId,
+            GuideLaunchSource.FirstRun,
+            GuideLaunchPolicy.OnlyIfUnseen
+        )
+    }
+
+    private fun replayCurrentGuide() {
+        val guideId = if (config.mode == ViewMode.CHORD) GuideIds.CHORDS else GuideIds.SCALES
+        guideUi.guides.start(
+            guideId,
+            GuideLaunchSource.Manual,
+            GuideLaunchPolicy.Always
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putGuideSnapshot(guideUi.guides.snapshot())
     }
 
     private fun registerBackToMenu() {
@@ -285,14 +449,20 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun openLearningMenu() {
+    private fun openLearningMenu(replayGuides: Boolean = false) {
         stopSequence()
         stopStrum()
-        startActivity(
-            Intent(this, LearningMenuActivity::class.java).addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            )
+        stopStrumPractice()
+        if (replayGuides) {
+            settingsRepository.clearAllGuides()
+        }
+        val intent = Intent(this, LearningMenuActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         )
+        if (replayGuides) {
+            intent.putGuideRequest(GuideRequest(GuideIds.HOME, GuideLaunchSource.Settings))
+        }
+        startActivity(intent)
         finish()
     }
 
@@ -305,10 +475,12 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         stopSequence()
         stopStrum()
+        stopStrumPractice()
         audioSession.stop()
     }
 
     override fun onDestroy() {
+        if (::guideUi.isInitialized) guideUi.close()
         super.onDestroy()
         if (::sequencePlayer.isInitialized) sequencePlayer.stop()
         if (::strumPlayer.isInitialized) strumPlayer.stop()
@@ -324,6 +496,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderConfig() {
         audioSession.bassMode = isBass()
+        selectedStrings = StringSelection.normalize(selectedStrings, config.tuning.strings.size)
         binding.fretboard.config = config
         binding.fretboard.stringSelection = selectedStrings
 
@@ -391,9 +564,7 @@ class MainActivity : AppCompatActivity() {
             if (config.mode == ViewMode.CHORD) View.VISIBLE else View.GONE
         binding.guideButton.contentDescription = "Abrir la guía del acorde"
         binding.stringsButton.visibility =
-            if ((config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE) &&
-                config.tuning.strings.size == 6
-            ) {
+            if (config.mode == ViewMode.CHORD || config.mode == ViewMode.SCALE) {
                 View.VISIBLE
             } else {
                 View.GONE
@@ -541,12 +712,16 @@ class MainActivity : AppCompatActivity() {
             3,
             getString(R.string.sound_profile_value, soundProfileLabel(this, audioSession.profile))
         )
+        popup.menu.add(Menu.NONE, 4, 4, getString(R.string.guide_replay_all))
+        popup.menu.add(Menu.NONE, 5, 5, getString(R.string.credits_menu))
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 0 -> showInstrumentDialog()
                 1 -> anchor.post { showTuningMenu(anchor) }
                 2 -> toggleAccidental()
                 3 -> soundProfileDialog.show(audioSession.profile)
+                4 -> openLearningMenu(replayGuides = true)
+                5 -> CreditsDialog.show(this)
             }
             true
         }
@@ -648,16 +823,144 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showScaleDialog() {
-        val labels = Scales.all.map { it.name }.toTypedArray()
-        val checked = Scales.all.indexOf(config.scale).coerceAtLeast(0)
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Escala")
-            .setSingleChoiceItems(labels, checked) { dialog, which ->
-                dialog.dismiss()
-                updateConfig(config.copy(scale = Scales.all[which]))
+        val dialogBinding = DialogScalePickerBinding.inflate(layoutInflater)
+        val density = resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density).toInt()
+        var pendingScale = config.scale
+        var selectedFamily: ScaleFamily? = null
+
+        val previewStringIndex = SingleStringScale.defaultStringIndex(config.tuning)
+        val previewString = config.tuning.strings.getOrNull(previewStringIndex)
+            ?: config.tuning.strings.firstOrNull()
+
+        fun refreshPreview() {
+            val strip = dialogBinding.scalePickerStrip
+            strip.rootPc = config.rootPc
+            strip.scale = pendingScale
+            previewString?.let { strip.openMidi = it.openMidi }
+            strip.useFlats = config.useFlats
+            strip.colorsEnabled = config.colorsEnabled
+            dialogBinding.scalePickerSubtitle.text = getString(
+                R.string.scale_picker_subtitle,
+                Pitch.name(config.rootPc, config.useFlats),
+                pendingScale.name
+            )
+            dialogBinding.scalePickerFormula.text = pendingScale.formula
+            val labels = previewString?.let { string ->
+                SingleStringScale.positions(config.rootPc, pendingScale, string.openMidi)
+            }.orEmpty().joinToString(" ") { it.label }
+            strip.contentDescription = getString(
+                R.string.scale_picker_strip_description,
+                pendingScale.name,
+                labels
+            )
+        }
+
+        fun familyLabel(family: ScaleFamily?): String = getString(
+            when (family) {
+                null -> R.string.scale_family_all
+                ScaleFamily.PENTATONIC_BLUES -> R.string.scale_family_pentatonic_blues
+                ScaleFamily.MAJOR_MINOR -> R.string.scale_family_major_minor
+                ScaleFamily.MODES -> R.string.scale_family_modes
+                ScaleFamily.BEBOP_SYMMETRIC -> R.string.scale_family_bebop_symmetric
+                ScaleFamily.ALTERED_DERIVED -> R.string.scale_family_altered
+                ScaleFamily.EXOTIC -> R.string.scale_family_exotic
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        )
+
+        val familyChips = ArrayList<Pair<ScaleFamily?, TextView>>()
+        var checkedRadio: RadioButton? = null
+
+        fun renderFamilyChips() {
+            for ((family, chip) in familyChips) {
+                chip.isSelected = family == selectedFamily
+            }
+        }
+
+        fun renderScaleList() {
+            dialogBinding.scalePickerOptions.removeAllViews()
+            checkedRadio = null
+            for (scale in ScaleFamilies.scales(selectedFamily)) {
+                val radio = RadioButton(this).apply {
+                    id = View.generateViewId()
+                    text = scale.name
+                    textSize = 14f
+                    setTextColor(getColor(R.color.text_primary))
+                    minHeight = dp(42)
+                    isChecked = scale == pendingScale
+                    contentDescription = getString(
+                        R.string.scale_picker_option_description,
+                        scale.name,
+                        scale.formula
+                    )
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) {
+                            pendingScale = scale
+                            refreshPreview()
+                        }
+                    }
+                }
+                if (scale == pendingScale) checkedRadio = radio
+                dialogBinding.scalePickerOptions.addView(
+                    radio,
+                    RadioGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
+            }
+            dialogBinding.scalePickerScroll.scrollTo(0, 0)
+        }
+
+        val families = listOf<ScaleFamily?>(null) + ScaleFamilies.all
+        for (family in families) {
+            val chip = TextView(this).apply {
+                text = familyLabel(family)
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                minHeight = dp(36)
+                setTextColor(getColor(R.color.text_primary))
+                setBackgroundResource(R.drawable.bg_chip)
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(6) }
+                setOnClickListener {
+                    selectedFamily = family
+                    renderFamilyChips()
+                    renderScaleList()
+                }
+            }
+            familyChips.add(family to chip)
+            dialogBinding.scalePickerFamilyRow.addView(chip)
+        }
+
+        refreshPreview()
+        renderFamilyChips()
+        renderScaleList()
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .setPositiveButton(R.string.scale_picker_continue) { _, _ ->
+                if (pendingScale != config.scale) {
+                    updateConfig(config.copy(scale = pendingScale))
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            val checked = checkedRadio ?: return@setOnShowListener
+            dialogBinding.scalePickerScroll.post {
+                val target = (checked.top - dialogBinding.scalePickerScroll.height / 3)
+                    .coerceAtLeast(0)
+                dialogBinding.scalePickerScroll.scrollTo(0, target)
+            }
+        }
+        dialog.show()
     }
 
     private fun showTuningMenu(anchor: View) {
@@ -764,6 +1067,63 @@ class MainActivity : AppCompatActivity() {
         chordAudition.stop()
     }
 
+    private fun showStrumPracticeDialog() {
+        val patterns = StrumPatterns.forMeter(SongMeter.FOUR_FOUR)
+        val items = mutableListOf(getString(R.string.song_strum_off))
+        items.addAll(patterns.map { it.name })
+        val selected = patterns.indexOfFirst { it.id == strumPracticeId } + 1
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.song_strum_title)
+            .setSingleChoiceItems(items.toTypedArray(), selected) { dialog, which ->
+                dialog.dismiss()
+                startStrumPractice(patterns.getOrNull(which - 1))
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun startStrumPractice(pattern: StrumPattern?) {
+        stopStrumPractice()
+        if (pattern == null) return
+        strumPracticeId = pattern.id
+        strumPracticeActive = true
+        val bpm = STRUM_PRACTICE_BPM
+        val runnable = object : Runnable {
+            override fun run() {
+                if (!strumPracticeActive) return
+                val chord = SongChord(config.rootPc, config.chord)
+                pattern.strokes.forEach { stroke ->
+                    val up = when (stroke.direction) {
+                        StrumDirection.UP -> true
+                        StrumDirection.DOWN -> false
+                        else -> return@forEach
+                    }
+                    strumHandler.postDelayed({
+                        if (strumPracticeActive) {
+                            chordAudition.playStrum(chord, up)
+                        }
+                    }, pattern.offsetMs(stroke, bpm))
+                }
+                strumHandler.postDelayed(this, pattern.barDurationMs(bpm))
+            }
+        }
+        strumLoopRunnable = runnable
+        strumHandler.post(runnable)
+        Toast.makeText(
+            this,
+            getString(R.string.strum_practice_started, pattern.name),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun stopStrumPractice() {
+        strumPracticeActive = false
+        strumLoopRunnable?.let { strumHandler.removeCallbacks(it) }
+        strumLoopRunnable = null
+        strumPracticeId = null
+        chordAudition.stop()
+    }
+
     private fun toggleAccidental() {
         updateConfig(config.copy(useFlats = !config.useFlats))
     }
@@ -778,6 +1138,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_OPEN_CIRCLE = "extra_open_circle"
 
         private const val SEQUENCE_STEP_MS = 230L
+        private const val STRUM_PRACTICE_BPM = 90
     }
 }
 

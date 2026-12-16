@@ -12,11 +12,12 @@ import apk.mavier.dguitar.R
 import apk.mavier.dguitar.databinding.DialogChordStringsBinding
 import apk.mavier.dguitar.domain.model.Pitch
 import apk.mavier.dguitar.domain.model.SelectedStringChordFinder
+import apk.mavier.dguitar.domain.model.StringSelection
 import apk.mavier.dguitar.domain.model.Tuning
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
- * Small dialog for choosing the two or three strings the chord module will use.
+ * Small dialog for choosing any number of fretboard strings (from one to all).
  * It owns only the selection state; the caller decides how to render it.
  */
 class ChordStringSelectionDialog(
@@ -36,38 +37,27 @@ class ChordStringSelectionDialog(
         binding.stringDialogHint.setText(hintRes)
 
         var active = validInitial(initial, tuning)
-        val order = active.sorted().toMutableList()
 
         fun select(index: Int) {
             if (index in active) {
-                if (active.size > 2) {
-                    active.remove(index)
-                    order.remove(index)
-                }
+                active.remove(index)
             } else {
-                if (active.size >= 3) {
-                    val oldest = order.firstOrNull()
-                    if (oldest != null) {
-                        order.removeAt(0)
-                        active.remove(oldest)
-                    }
-                }
                 active.add(index)
-                order.add(index)
             }
         }
 
         fun applyPreset(preset: Set<Int>) {
             active = LinkedHashSet(preset.sorted())
-            order.clear()
-            order.addAll(preset.sorted())
         }
 
         lateinit var dialog: AlertDialog
 
         fun render() {
-            binding.stringDialogCount.text =
-                activity.getString(R.string.chord_strings_active_count, active.size)
+            binding.stringDialogCount.text = activity.getString(
+                R.string.chord_strings_active_count,
+                active.size,
+                tuning.strings.size
+            )
 
             binding.stringGrid.removeAllViews()
             (tuning.strings.size - 1 downTo 0).toList().chunked(3).forEach { rowItems ->
@@ -116,11 +106,14 @@ class ChordStringSelectionDialog(
             }
 
             binding.stringPresetRow.removeAllViews()
+            val allStrings = tuning.strings.indices.toSet()
             listOf(
+                R.string.chord_strings_preset_all to allStrings,
                 R.string.chord_strings_preset_first to SelectedStringChordFinder.FIRST_THREE,
                 R.string.chord_strings_preset_low to SelectedStringChordFinder.LOW_THREE,
                 R.string.chord_strings_preset_dgb to SelectedStringChordFinder.DGB
             ).forEach { (labelRes, preset) ->
+                if (!preset.all { it in tuning.strings.indices }) return@forEach
                 val selected = active == preset
                 val chip = createPresetChip(activity.getString(labelRes), selected).apply {
                     setOnClickListener {
@@ -139,14 +132,14 @@ class ChordStringSelectionDialog(
                 )
             }
 
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = active.size in 2..3
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = active.isNotEmpty()
         }
 
         dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.chord_strings_title)
             .setView(binding.root)
             .setPositiveButton(R.string.chord_strings_apply) { _, _ ->
-                onApply(active.toSet())
+                onApply(StringSelection.normalize(active.toSet(), tuning.strings.size))
             }
             .setNegativeButton(R.string.cancel, null)
             .setNeutralButton(R.string.chord_strings_clear) { _, _ ->
@@ -158,15 +151,16 @@ class ChordStringSelectionDialog(
         render()
     }
 
-    private fun validInitial(initial: Set<Int>?, tuning: Tuning): MutableSet<Int> =
-        if (initial != null &&
-            initial.size in 2..3 &&
-            initial.all { it in tuning.strings.indices }
-        ) {
-            LinkedHashSet(initial)
+    private fun validInitial(initial: Set<Int>?, tuning: Tuning): MutableSet<Int> {
+        val all = tuning.strings.indices.toSet()
+        if (initial == null) return LinkedHashSet(all)
+        val valid = initial.filter { it in all }.toSet()
+        return if (valid.isEmpty() || valid.size >= all.size) {
+            LinkedHashSet(all)
         } else {
-            LinkedHashSet(SelectedStringChordFinder.FIRST_THREE)
+            LinkedHashSet(valid)
         }
+    }
 
     private fun stringLabel(index: Int, tuning: Tuning, useFlats: Boolean): String {
         val note = Pitch.name(

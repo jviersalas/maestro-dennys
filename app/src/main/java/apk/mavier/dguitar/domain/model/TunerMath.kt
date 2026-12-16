@@ -26,9 +26,6 @@ object TunerMath {
     fun noteName(midi: Int, useFlats: Boolean): String =
         Pitch.name(Pitch.pitchClass(midi), useFlats)
 
-    fun formatFrequency(frequency: Double): String =
-        String.format(Locale.US, "Hz %.1f", frequency)
-
     fun formatCents(cents: Double): String {
         val value = cents.roundToInt()
         return if (value > 0) "+$value cents" else "$value cents"

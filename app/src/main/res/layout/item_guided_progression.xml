@@ -50,6 +50,19 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:text="@string/practice" />
+
+        <TextView
+            android:id="@+id/guidedFavorite"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/favorite_off"
+            android:textColor="@color/text_primary"
+            android:textSize="22sp" />
     </LinearLayout>
 
     <TextView
