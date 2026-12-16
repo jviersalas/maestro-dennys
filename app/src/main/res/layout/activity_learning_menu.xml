@@ -44,17 +44,6 @@
                 android:maxLines="1"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/menuPulseHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/guide_home_pulse_hint"
-                android:textColor="@color/accent"
-                android:textSize="11sp" />
         </LinearLayout>
 
         <TextView
@@ -98,4 +87,16 @@
             android:gravity="center_vertical"
             android:orientation="horizontal" />
     </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/creditsButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:paddingBottom="4dp"
+        android:paddingTop="4dp"
+        android:text="@string/credits_footer"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
 </LinearLayout>

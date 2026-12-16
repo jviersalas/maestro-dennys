@@ -30,6 +30,7 @@ import apk.mavier.dguitar.domain.model.Improvisation
 import apk.mavier.dguitar.domain.model.SelectedStringChordFinder
 import apk.mavier.dguitar.domain.model.StringChordVoicing
 import apk.mavier.dguitar.domain.model.StringSelection
+import apk.mavier.dguitar.domain.model.TriadGroups
 import apk.mavier.dguitar.presentation.theme.NoteColorProvider
 import apk.mavier.dguitar.domain.model.Pitch
 import apk.mavier.dguitar.domain.model.ScalePatternOutline
@@ -203,6 +204,13 @@ class FretboardView @JvmOverloads constructor(
         strokeWidth = dp(3f)
         color = 0xFF2F8BFF.toInt()
     }
+    private val voicingOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = dp(2.6f)
+    }
+    private val voicingOutlinePath = Path()
 
     private val scroller = OverScroller(context)
     private val velocityTracker = VelocityTracker.obtain()
@@ -487,7 +495,153 @@ class FretboardView @JvmOverloads constructor(
 
         canvas.restore()
 
-        drawGutter(canvas, model, chordVoicing, selectedMode)
+        val selectedCount = stringSelection?.size ?: 0
+        if (config.mode == ViewMode.CHORD && selectedCount in 3..4) {
+            drawVoicingOutlines(canvas, selectedVoicings)
+        }
+        drawGutter(canvas, model, chordVoicing, selectedMode, selectedFormation)
+    }
+
+    /**
+     * Chord mode with 3 or 4 active strings groups the notes of each voicing
+     * with a tight rounded outline, like hand-drawn unions on a chord chart.
+     * Color follows the inversion (bass role): root, third, fifth or other.
+     */
+    private fun drawVoicingOutlines(canvas: Canvas, voicings: List<StringChordVoicing>) {
+        if (voicings.isEmpty()) return
+        val strings = config.tuning.strings
+        val activeCount = stringSelection?.size ?: return
+        val expandedRadius = noteRadius + dp(2.5f)
+        val seenTriads = HashSet<Map<Int, Int>>()
+        for (voicing in voicings) {
+            if (voicing.frets.size != activeCount || voicing.frets.size < 3) continue
+            val triad = if (voicing.frets.size > 3) {
+                TriadGroups.triadPositions(
+                    frets = voicing.frets,
+                    tuning = config.tuning,
+                    rootPc = config.rootPc,
+                    quality = config.chord
+                ) ?: continue
+            } else {
+                voicing.frets
+            }
+            if (!seenTriads.add(triad)) continue
+
+            val points = triad.mapNotNull { (stringIndex, fret) ->
+                val y = stringYs.getOrNull(stringIndex) ?: return@mapNotNull null
+                val x = if (fret == 0) gutterWidth * 0.5f else cellCenterX(fret)
+                x to y
+            }
+            if (points.size != triad.size) continue
+            val outline = VoicingOutlineGeometry.forPoints(points, expandedRadius) ?: continue
+
+            val bass = triad.maxByOrNull { it.key } ?: continue
+            val bassPc = Pitch.pitchClass(strings[bass.key].openMidi + bass.value)
+            val role = config.chord.roleOf(config.rootPc, bassPc)
+            voicingOutlinePaint.color = voicingOutlineColor(role)
+            voicingOutlinePaint.alpha = 235
+
+            buildVoicingOutlinePath(voicingOutlinePath, outline)
+            canvas.drawPath(voicingOutlinePath, voicingOutlinePaint)
+        }
+    }
+
+    private fun buildVoicingOutlinePath(path: Path, outline: VoicingOutline) {
+        path.reset()
+        val hull = outline.hull
+        val radius = outline.radius
+        if (hull.isEmpty()) return
+        if (hull.size == 1) {
+            path.addCircle(hull[0].first, hull[0].second, radius, Path.Direction.CW)
+            return
+        }
+        if (hull.size == 2) {
+            buildCapsulePath(path, hull[0], hull[1], radius)
+            return
+        }
+
+        val count = hull.size
+        val normals = Array(count) { index ->
+            val a = hull[index]
+            val b = hull[(index + 1) % count]
+            val dx = b.first - a.first
+            val dy = b.second - a.second
+            val length = hypot(dx, dy).coerceAtLeast(0.0001f)
+            // Hull has positive signed area, so this normal points outward.
+            Pair(dy / length, -dx / length)
+        }
+        for (index in 0 until count) {
+            val vertex = hull[index]
+            val previousNormal = normals[(index - 1 + count) % count]
+            val nextNormal = normals[index]
+            val startAngle = kotlin.math.atan2(previousNormal.second, previousNormal.first)
+            val endAngle = kotlin.math.atan2(nextNormal.second, nextNormal.first)
+            var sweep = endAngle - startAngle
+            while (sweep > Math.PI.toFloat()) sweep -= (Math.PI * 2f).toFloat()
+            while (sweep < -Math.PI.toFloat()) sweep += (Math.PI * 2f).toFloat()
+
+            val arcX = vertex.first + radius * kotlin.math.cos(startAngle)
+            val arcY = vertex.second + radius * kotlin.math.sin(startAngle)
+            if (index == 0) path.moveTo(arcX, arcY) else path.lineTo(arcX, arcY)
+            val steps = 8
+            for (step in 1..steps) {
+                val angle = startAngle + sweep * step / steps
+                path.lineTo(
+                    vertex.first + radius * kotlin.math.cos(angle),
+                    vertex.second + radius * kotlin.math.sin(angle)
+                )
+            }
+        }
+        path.close()
+    }
+
+    private fun buildCapsulePath(
+        path: Path,
+        first: Pair<Float, Float>,
+        second: Pair<Float, Float>,
+        radius: Float
+    ) {
+        val dx = second.first - first.first
+        val dy = second.second - first.second
+        val length = hypot(dx, dy)
+        val angle = if (length > 0.0001f) kotlin.math.atan2(dy, dx) else 0f
+        val sideX = kotlin.math.cos(angle + (Math.PI / 2).toFloat())
+        val sideY = kotlin.math.sin(angle + (Math.PI / 2).toFloat())
+
+        val steps = 10
+        val firstStartX = first.first + sideX * radius
+        val firstStartY = first.second + sideY * radius
+        path.moveTo(firstStartX, firstStartY)
+        path.lineTo(
+            second.first + sideX * radius,
+            second.second + sideY * radius
+        )
+        for (step in 1..steps) {
+            val currentAngle = angle + (Math.PI / 2).toFloat() - Math.PI.toFloat() * step / steps
+            path.lineTo(
+                second.first + radius * kotlin.math.cos(currentAngle),
+                second.second + radius * kotlin.math.sin(currentAngle)
+            )
+        }
+        path.lineTo(
+            first.first - sideX * radius,
+            first.second - sideY * radius
+        )
+        for (step in 1..steps) {
+            val currentAngle = angle - (Math.PI / 2).toFloat() - Math.PI.toFloat() * step / steps
+            path.lineTo(
+                first.first + radius * kotlin.math.cos(currentAngle),
+                first.second + radius * kotlin.math.sin(currentAngle)
+            )
+        }
+        path.close()
+    }
+
+    private fun voicingOutlineColor(role: Int?): Int = when (role) {
+        0 -> 0xFFFF6161.toInt()
+        3, 4 -> 0xFF2EC4B6.toInt()
+        6, 7, 8 -> 0xFFFFA53D.toInt()
+        else -> 0xFF9B8CFF.toInt()
     }
 
     private fun drawInlays(canvas: Canvas) {
@@ -1333,15 +1487,16 @@ class FretboardView @JvmOverloads constructor(
         canvas: Canvas,
         model: FretboardRenderModel,
         chordVoicing: ChordVoicing,
-        selectedMode: Boolean
+        selectedMode: Boolean,
+        selectedFormation: Set<VoicingKey>
     ) {
         val strings = config.tuning.strings
         if (stringYs.isEmpty()) return
         val cx = gutterWidth * 0.5f
-        val chordFormation = if (selectedMode) {
-            emptySet<VoicingKey>()
-        } else {
-            chordVoicing.positions
+        val chordFormation = when {
+            selectedMode && config.mode == ViewMode.CHORD -> selectedFormation
+            selectedMode -> emptySet()
+            else -> chordVoicing.positions
         }
         val selected = if (config.mode == ViewMode.CHORD) config.chordPattern else config.selectedPattern
         val selectedStart = if (config.mode == ViewMode.CHORD) {

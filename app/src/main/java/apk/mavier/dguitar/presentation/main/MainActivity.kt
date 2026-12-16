@@ -63,6 +63,7 @@ import apk.mavier.dguitar.presentation.common.HandlerScheduler
 import apk.mavier.dguitar.presentation.common.NoteSequencePlayer
 import apk.mavier.dguitar.presentation.common.NoteStep
 import apk.mavier.dguitar.presentation.common.SoundFontFamily
+import apk.mavier.dguitar.presentation.common.CreditsDialog
 import apk.mavier.dguitar.presentation.common.SoundProfileDialogController
 import apk.mavier.dguitar.presentation.common.SongChordPickerDialog
 import apk.mavier.dguitar.presentation.common.instrumentLabel
@@ -712,6 +713,7 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.sound_profile_value, soundProfileLabel(this, audioSession.profile))
         )
         popup.menu.add(Menu.NONE, 4, 4, getString(R.string.guide_replay_all))
+        popup.menu.add(Menu.NONE, 5, 5, getString(R.string.credits_menu))
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 0 -> showInstrumentDialog()
@@ -719,6 +721,7 @@ class MainActivity : AppCompatActivity() {
                 2 -> toggleAccidental()
                 3 -> soundProfileDialog.show(audioSession.profile)
                 4 -> openLearningMenu(replayGuides = true)
+                5 -> CreditsDialog.show(this)
             }
             true
         }

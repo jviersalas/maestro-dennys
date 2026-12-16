@@ -141,6 +141,14 @@
     <string name="tuner_start_over_description">Borrar la detección actual y volver a escuchar</string>
 
     <string name="logo_description">Maestro Dennys</string>
+    <string name="credits_menu">Créditos</string>
+    <string name="credits_memorial_label">EN MEMORIA</string>
+    <string name="credits_title">En honor al Maestro Dennys Ruiz</string>
+    <string name="credits_quote_label">Inspiración</string>
+    <string name="credits_creators_header">Creadores</string>
+    <string name="credits_close">Cerrar</string>
+    <string name="credits_footer">En honor al Maestro Dennys Ruiz · Créditos</string>
+    <string name="credits_spouse_header">Familia</string>
     <string name="choose_instrument">Elige tu instrumento</string>
     <string name="choose_instrument_subtitle">Configura el mástil para guitarra o bajo</string>
     <string name="guitar_card">Guitarra\n6 cuerdas</string>

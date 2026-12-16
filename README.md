@@ -19,9 +19,9 @@
 ---
 
 > **DGuitar** es una app didáctica de guitarra y bajo creada como homenaje al
-> maestro **Dennys Ruiz**, guitarrista de **Mariara, Venezuela**. Muestra en el
-> mástil lo que suena, explica el *por qué* de cada nota y convierte la teoría
-> musical en algo que se ve, se escucha y se toca.
+> maestro **Dennys Ruiz** († 2026), guitarrista de **Mariara, Venezuela**.
+> Muestra en el mástil lo que suena, explica el *por qué* de cada nota y
+> convierte la teoría musical en algo que se ve, se escucha y se toca.
 
 ## Novedades
 
@@ -123,6 +123,7 @@
 10. [Cómo ejecutar](#cómo-ejecutar)
 11. [Estructura del proyecto](#estructura-del-proyecto)
 12. [Sobre Dennys Ruiz](#sobre-dennys-ruiz)
+13. [Creadores y agradecimientos](#creadores-y-agradecimientos)
 
 ---
 
@@ -511,16 +512,32 @@ audio, geometría, playback y codecs. El flujo de CI está en
 
 ## Sobre Dennys Ruiz
 
-> **Dennys Ruiz** es guitarrista y maestro de música de **Mariara, estado
-> Carabobo, Venezuela**. Ha dedicado su vida a enseñar guitarra combinando
-> técnica, oído y armonía aplicada, formando a músicos de la región con un
-> método cercano: primero se escucha, después se entiende, y por último se
-> domina el mástil.
+> **Dennys Ruiz** fue un guitarrista y maestro de música de **Mariara, estado
+> Carabobo, Venezuela**. Falleció en **2026** y dedicó su vida a enseñar
+> guitarra combinando técnica, oído y armonía aplicada, formando a músicos de la
+> región con un método cercano: primero se escucha, después se entiende, y por
+> último se domina el mástil.
 >
 > Esta app nace como homenaje a su labor y a su manera de compartir la música.
 
-<!-- Bio editable: añade aquí años de trayectoria, agrupaciones, grabaciones,
-     reconocimientos o anécdotas que quieras destacar. -->
+---
+
+## Creadores y agradecimientos
+
+**Creadores**
+
+- **Javier Rodríguez** — desarrollador · @jviersalas
+- **Víctor Balestrini** — consejero de módulos y músico · Facebook: @victor.balestrini
+
+**Agradecimiento especial**
+
+- A **Dennys Ruiz** († 2026), guitarrista de Mariara, por su legado musical y
+  por inspirar este proyecto.
+- A su esposa, **Yetsi Laya** (@yetsi.laya.35), por su apoyo y cariño.
+- A **B.B. King**, cuya frase inspira el proyecto:
+
+  > «Cuando llegue mi momento, espero haber dejado un poco de alegría en el
+  > mundo a través de mi guitarra.» — B.B. King
 
 ---
 

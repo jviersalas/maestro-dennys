@@ -1,7 +1,5 @@
 package apk.mavier.dguitar.presentation.learning
 
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -16,16 +14,15 @@ import apk.mavier.dguitar.domain.model.Tunings
 import apk.mavier.dguitar.domain.model.ViewMode
 import apk.mavier.dguitar.domain.repository.SettingsRepository
 import apk.mavier.dguitar.presentation.circle.CircleOfFifthsActivity
+import apk.mavier.dguitar.presentation.common.CreditsDialog
 import apk.mavier.dguitar.presentation.common.instrumentLabel
 import apk.mavier.dguitar.presentation.guide.BubblePlacement
 import apk.mavier.dguitar.presentation.guide.GuideCatalog
-import apk.mavier.dguitar.presentation.guide.GuideCondition
 import apk.mavier.dguitar.presentation.guide.GuideDefinition
 import apk.mavier.dguitar.presentation.guide.GuideIds
 import apk.mavier.dguitar.presentation.guide.GuideLaunchPolicy
 import apk.mavier.dguitar.presentation.guide.GuideLaunchSource
 import apk.mavier.dguitar.presentation.guide.GuideStep
-import apk.mavier.dguitar.presentation.guide.PulseSpec
 import apk.mavier.dguitar.presentation.guide.StepId
 import apk.mavier.dguitar.presentation.guide.android.GuideUi
 import apk.mavier.dguitar.presentation.guide.android.Guides
@@ -47,9 +44,7 @@ class LearningMenuActivity : AppCompatActivity() {
     private lateinit var binding: ActivityLearningMenuBinding
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var guideUi: GuideUi
-    private var anyCardSelected = false
     private var firstEnabledCardIndex = 0
-    private var pulseHintAnimator: ObjectAnimator? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,12 +59,6 @@ class LearningMenuActivity : AppCompatActivity() {
             catalog = homeCatalog(),
             progress = SettingsGuideProgressStore(settingsRepository)
         )
-        guideUi.pulse.setSpec(
-            PulseSpec(
-                target = viewTarget({ firstEnabledCardView() }, paddingDp = 4f),
-                activeWhen = GuideCondition { !anyCardSelected }
-            )
-        )
         binding.helpButton.setOnClickListener {
             guideUi.guides.start(
                 GuideIds.HOME,
@@ -79,6 +68,9 @@ class LearningMenuActivity : AppCompatActivity() {
         }
         binding.changeInstrumentButton.setOnClickListener {
             startActivity(Intent(this, InstrumentActivity::class.java))
+        }
+        binding.creditsButton.setOnClickListener {
+            CreditsDialog.show(this)
         }
         render()
         startInitialGuide(savedInstanceState)
@@ -103,8 +95,6 @@ class LearningMenuActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        pulseHintAnimator?.cancel()
-        pulseHintAnimator = null
         guideUi.close()
         super.onDestroy()
     }
@@ -168,7 +158,6 @@ class LearningMenuActivity : AppCompatActivity() {
 
         val modules = LearningModuleCatalog.modules(guitar)
         firstEnabledCardIndex = modules.indexOfFirst { it.enabled }.coerceAtLeast(0)
-        anyCardSelected = false
 
         val row = binding.modulesRow
         row.removeAllViews()
@@ -202,38 +191,12 @@ class LearningMenuActivity : AppCompatActivity() {
                     flipCards.forEach { other ->
                         if (other !== revealed) other.collapse()
                     }
-                },
-                onFlipStateChanged = {
-                    anyCardSelected = flipCards.any { it.isShowingBack() }
-                    updatePulseState()
                 }
             )
             flipCards.add(flipCard)
             row.addView(card.root)
         }
-        updatePulseState()
     }
-
-    private fun updatePulseState() {
-        guideUi.pulse.refresh()
-        val showHint = !anyCardSelected
-        binding.menuPulseHint.visibility = if (showHint) View.VISIBLE else View.GONE
-        pulseHintAnimator?.cancel()
-        pulseHintAnimator = null
-        binding.menuPulseHint.alpha = 1f
-        if (showHint && systemAnimationsEnabled()) {
-            pulseHintAnimator =
-                ObjectAnimator.ofFloat(binding.menuPulseHint, View.ALPHA, 1f, 0.35f).apply {
-                    duration = 750L
-                    repeatCount = ValueAnimator.INFINITE
-                    repeatMode = ValueAnimator.REVERSE
-                    start()
-                }
-        }
-    }
-
-    private fun systemAnimationsEnabled(): Boolean =
-        runCatching { ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
 
     private fun open(destination: LearningDestination) {
         when (destination) {
