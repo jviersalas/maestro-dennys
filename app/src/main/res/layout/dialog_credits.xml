@@ -138,5 +138,14 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:orientation="vertical" />
+
+        <TextView
+            android:id="@+id/creditsPrivacyLink"
+            style="@style/ChipButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/privacy_policy_link"
+            android:textColor="@color/accent" />
     </LinearLayout>
 </apk.mavier.dguitar.presentation.common.MaxHeightScrollView>

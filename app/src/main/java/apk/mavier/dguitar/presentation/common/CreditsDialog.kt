@@ -1,6 +1,9 @@
 package apk.mavier.dguitar.presentation.common
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.view.LayoutInflater
 import android.widget.LinearLayout
 import apk.mavier.dguitar.R
@@ -34,11 +37,25 @@ object CreditsDialog {
             bindPeople(context, binding.creditsFamilyContainer, content.family)
         }
         bindPeople(context, binding.creditsCreatorsContainer, content.creators)
+        binding.creditsPrivacyLink.setOnClickListener {
+            openPrivacyPolicy(context)
+        }
 
         MaterialAlertDialogBuilder(context)
             .setView(binding.root)
             .setPositiveButton(R.string.credits_close, null)
             .show()
+    }
+
+    private fun openPrivacyPolicy(context: Context) {
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(CreditsCatalog.PRIVACY_POLICY_URL)
+        )
+        if (context !is Activity) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
     }
 
     private fun bindPeople(

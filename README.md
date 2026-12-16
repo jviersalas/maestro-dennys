@@ -534,6 +534,7 @@ audio, geometría, playback y codecs. El flujo de CI está en
 - A **Dennys Ruiz** († 2026), guitarrista de Mariara, por su legado musical y
   por inspirar este proyecto.
 - A su esposa, **Yetsi Laya** (@yetsi.laya.35), por su apoyo y cariño.
+- A sus hijos, **Liam David Ruiz López** y **Gael David Ruiz Laya**.
 - A **B.B. King**, cuya frase inspira el proyecto:
 
   > «Cuando llegue mi momento, espero haber dejado un poco de alegría en el

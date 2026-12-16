@@ -13,10 +13,14 @@ class CreditsCatalogTest {
 
         assertEquals("Dennys Ruiz", content.honoreeName)
         assertTrue(content.honoreeDates.contains("2026"))
-        val family = content.family.single()
-        assertEquals("Yetsi Laya", family.name)
-        assertEquals("Esposa de Dennys Ruiz", family.role)
-        assertEquals("@yetsi.laya.35", family.socialLabel)
+        assertEquals(
+            listOf("Yetsi Laya", "Liam David Ruiz López", "Gael David Ruiz Laya"),
+            content.family.map { it.name }
+        )
+        val wife = content.family.first()
+        assertEquals("Esposa de Dennys Ruiz", wife.role)
+        assertEquals("@yetsi.laya.35", wife.socialLabel)
+        assertTrue(content.family.drop(1).all { it.role == "Hijo de Dennys Ruiz" })
         assertTrue(content.creators.none { it.name == "Yetsi Laya" })
     }
 

@@ -89,8 +89,8 @@ Una app hecha con respeto y cariño para la música de Mariara, Venezuela.
   y no recopila ni comparte datos personales.
 - **Datos guardados**: canciones, progresiones, ajustes y sonidos importados se
   guardan solo en el almacenamiento local del dispositivo.
-- **URL de la política de privacidad**: pendiente de publicar (recomendado un
-  documento que resuma los puntos anteriores y el correo de contacto).
+- **URL de la política de privacidad**:
+  `https://jviersalas.github.io/maestro-dennys/privacy.html`
 
 ## Seguridad de los datos (formulario de Play)
 
@@ -104,11 +104,12 @@ Una app hecha con respeto y cariño para la música de Mariara, Venezuela.
 
 - **Correo de contacto**: `pendiente@dominio.com` (sustituir por correo real)
 - **Sitio web**: `https://github.com/jviersalas/maestro-dennys`
-- **Política de privacidad**: pendiente de URL pública
+- **Política de privacidad**:
+  `https://jviersalas.github.io/maestro-dennys/privacy.html`
 
-## Notas de la versión (1.1)
+## Notas de la versión (1.3)
 
-- Créditos y homenaje al Maestro Dennys Ruiz, con los creadores y sus redes.
+- Créditos y homenaje al Maestro Dennys Ruiz, con su familia, los creadores y sus redes.
 - Tríadas y voicings agrupados visualmente en Acordes con 3 y 4 cuerdas.
 - Mejoras de guía, afinador y estabilidad de la interfaz.
 - Módulos de Escalas, Acordes, Progresión guiada, Improvisación, Cancionero,

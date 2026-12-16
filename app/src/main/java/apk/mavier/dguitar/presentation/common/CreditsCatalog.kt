@@ -43,6 +43,9 @@ data class CreditsContent(
  */
 object CreditsCatalog {
 
+    const val PRIVACY_POLICY_URL =
+        "https://jviersalas.github.io/maestro-dennys/privacy.html"
+
     fun content(): CreditsContent = CreditsContent(
         honoreeName = "Dennys Ruiz",
         honoreeDates = "† 2026",
@@ -53,6 +56,16 @@ object CreditsCatalog {
                 "Yetsi Laya",
                 "Esposa de Dennys Ruiz",
                 handle = "yetsi.laya.35",
+                isFamily = true
+            ),
+            CreditPerson(
+                "Liam David Ruiz López",
+                "Hijo de Dennys Ruiz",
+                isFamily = true
+            ),
+            CreditPerson(
+                "Gael David Ruiz Laya",
+                "Hijo de Dennys Ruiz",
                 isFamily = true
             ),
             CreditPerson(

@@ -149,6 +149,7 @@
     <string name="credits_close">Cerrar</string>
     <string name="credits_footer">En honor al Maestro Dennys Ruiz · Créditos</string>
     <string name="credits_spouse_header">Familia</string>
+    <string name="privacy_policy_link">Política de privacidad</string>
     <string name="choose_instrument">Elige tu instrumento</string>
     <string name="choose_instrument_subtitle">Configura el mástil para guitarra o bajo</string>
     <string name="guitar_card">Guitarra\n6 cuerdas</string>
