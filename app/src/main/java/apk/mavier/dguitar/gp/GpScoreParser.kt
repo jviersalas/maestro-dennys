@@ -41,7 +41,7 @@ object GpScoreParser {
         } catch (error: VirtualMachineError) {
             throw error
         } catch (error: Throwable) {
-            throw GpParseException("No se pudo leer el archivo de Guitar Pro", error)
+            throw GpParseException("No se pudo leer el archivo de tablatura", error)
         }
         return try {
             project(score)
@@ -50,7 +50,7 @@ object GpScoreParser {
         } catch (error: VirtualMachineError) {
             throw error
         } catch (error: Throwable) {
-            throw GpParseException("El archivo de Guitar Pro está dañado o incompleto", error)
+            throw GpParseException("El archivo de tablatura está dañado o incompleto", error)
         }
     }
 

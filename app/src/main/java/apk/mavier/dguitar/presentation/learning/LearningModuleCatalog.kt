@@ -72,7 +72,7 @@ object LearningModuleCatalog {
         LearningModule(
             titleRes = R.string.module_guitar_pro,
             descriptionRes = R.string.module_guitar_pro_desc,
-            imageRes = R.drawable.portadaguitarpro,
+            imageRes = R.drawable.portadatabs,
             destination = LearningDestination.GUITAR_PRO
         ),
         LearningModule(

@@ -81,7 +81,7 @@
   calidad (diatónica, mayor o menor) manteniendo pulsado.
 - **Rendimiento**: el mástil cachea geometría, voicings y modelo de dibujo para
   no recalcular por frame; la improvisación reutiliza su línea de tiempo.
-- **Release optimizado**: R8 activo. Con el módulo Guitar Pro (alphaTab) el
+- **Release optimizado**: R8 activo. Con el módulo Lector de tabs (alphaTab) el
   release pesa ~43 MB y el debug ~51 MB (incluye los tres SF2).
 - **Calidad**: tests unitarios del dominio y GitHub Actions para tests, lint y
   build.

@@ -22,9 +22,6 @@ import androidx.core.view.WindowCompat
 import apk.mavier.dguitar.R
 import apk.mavier.dguitar.core.audio.GuitarSynth
 import apk.mavier.dguitar.databinding.ActivityGpViewerBinding
-import apk.mavier.dguitar.domain.di.DependencyProvider
-import apk.mavier.dguitar.domain.repository.SettingsRepository
-import apk.mavier.dguitar.domain.repository.SoundFontRepository
 import apk.mavier.dguitar.gp.GpAudioSink
 import apk.mavier.dguitar.gp.GpNote
 import apk.mavier.dguitar.gp.GpParseException
@@ -35,7 +32,6 @@ import apk.mavier.dguitar.gp.GpTechnique
 import apk.mavier.dguitar.gp.GpTrack
 import apk.mavier.dguitar.gp.GpTransport
 import apk.mavier.dguitar.gp.GpTransportState
-import apk.mavier.dguitar.presentation.common.AudioSession
 import apk.mavier.dguitar.presentation.common.HandlerScheduler
 import apk.mavier.dguitar.presentation.ui.applySystemBarInsets
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -52,15 +48,14 @@ import kotlin.math.roundToInt
 /**
  * Opens Guitar Pro files from the device (SAF), parses them with [GpScoreParser]
  * and drives the interactive vertical [GpFretboardView] together with the
- * two-bar [GpTabStripView] using [GpTransport] and the app's own [AudioSession].
+ * two-bar [GpTabStripView] using [GpTransport] and the built-in [GuitarSynth]
+ * (no SoundFont loading, so every stringed track can play together cleanly).
  */
 class GpViewerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityGpViewerBinding
-    private lateinit var settingsRepository: SettingsRepository
-    private lateinit var soundFontRepository: SoundFontRepository
     private lateinit var openFileLauncher: ActivityResultLauncher<Array<String>>
-    private lateinit var audioSession: AudioSession
+    private lateinit var synth: GuitarSynth
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -68,20 +63,20 @@ class GpViewerActivity : AppCompatActivity() {
     private val density by lazy { resources.displayMetrics.density }
 
     private val audioSink = object : GpAudioSink {
-        override fun pluck(stringIndex: Int, midi: Int) {
-            audioSession.pluck(stringIndex, midi)
+        override fun pluck(stringIndex: Int, midi: Int, bass: Boolean) {
+            synth.pluck(stringIndex, midi, bass)
         }
 
         override fun silence() {
-            audioSession.silence()
+            synth.silence()
         }
     }
 
     private var transport: GpTransport? = null
     private var currentSong: GpSong? = null
     private var currentUri: Uri? = null
+    private var usingExample = false
     private var loadGeneration = 0
-    private var currentGuitar = true
     private var lastBarIndex = -1
     private var pausedByLifecycle = false
 
@@ -92,20 +87,7 @@ class GpViewerActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         binding.root.applySystemBarInsets()
 
-        val container = application as DependencyProvider
-        settingsRepository = container.settingsRepository
-        soundFontRepository = container.soundFontRepository
-
-        audioSession = AudioSession(
-            output = GuitarSynth(),
-            settings = settingsRepository,
-            soundFonts = soundFontRepository,
-            guitar = { currentGuitar },
-            isActive = { !isFinishing && !isDestroyed },
-            onLoadFailed = {
-                Toast.makeText(this, R.string.sound_load_failed, Toast.LENGTH_SHORT).show()
-            }
-        )
+        synth = GuitarSynth()
 
         openFileLauncher = registerForActivityResult(
             ActivityResultContracts.OpenDocument()
@@ -156,10 +138,13 @@ class GpViewerActivity : AppCompatActivity() {
         updateProgress(0L, 0L)
 
         val restoredUri = savedInstanceState?.getString(KEY_URI)
+        val restoredExample = savedInstanceState?.getBoolean(KEY_EXAMPLE) == true
         val launchUri = intent?.data
         val target = restoredUri?.let(Uri::parse) ?: launchUri
         if (target != null) {
             loadUri(target)
+        } else if (restoredExample) {
+            loadExample()
         }
     }
 
@@ -172,12 +157,12 @@ class GpViewerActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         currentUri?.let { outState.putString(KEY_URI, it.toString()) }
+        if (usingExample) outState.putBoolean(KEY_EXAMPLE, true)
     }
 
     override fun onResume() {
         super.onResume()
-        audioSession.start()
-        audioSession.bassMode = !currentGuitar
+        synth.start()
         if (pausedByLifecycle && transport?.state?.value?.status == GpPlaybackStatus.PAUSED) {
             pausedByLifecycle = false
         }
@@ -185,12 +170,12 @@ class GpViewerActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        val active = transport ?: return
-        if (active.state.value.status == GpPlaybackStatus.PLAYING) {
+        val active = transport
+        if (active != null && active.state.value.status == GpPlaybackStatus.PLAYING) {
             active.pause()
             pausedByLifecycle = true
         }
-        audioSession.stop()
+        synth.stop()
     }
 
     override fun onDestroy() {
@@ -198,7 +183,7 @@ class GpViewerActivity : AppCompatActivity() {
         parseExecutor.shutdownNow()
         transport?.release()
         mainHandler.removeCallbacksAndMessages(null)
-        audioSession.stop()
+        synth.stop()
         super.onDestroy()
     }
 
@@ -213,6 +198,7 @@ class GpViewerActivity : AppCompatActivity() {
     private fun loadUri(uri: Uri) {
         val generation = ++loadGeneration
         currentUri = uri
+        usingExample = false
         binding.gpSubtitle.text = getString(R.string.gp_loading)
         parseExecutor.execute {
             val result = runCatching {
@@ -220,17 +206,35 @@ class GpViewerActivity : AppCompatActivity() {
                     ?: throw GpParseException(getString(R.string.gp_error_unreadable))
                 GpScoreParser.parse(bytes)
             }
-            mainHandler.post {
-                if (isFinishing || isDestroyed || generation != loadGeneration) return@post
-                result.onSuccess { song -> applySong(song) }
-                    .onFailure { error ->
-                        binding.gpSubtitle.text = getString(R.string.gp_subtitle_empty)
-                        val message = (error as? GpParseException)?.message
-                            ?: error.message
-                            ?: getString(R.string.gp_error_parse)
-                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                    }
+            deliverSong(generation, result)
+        }
+    }
+
+    private fun loadExample() {
+        val generation = ++loadGeneration
+        currentUri = null
+        usingExample = true
+        binding.gpSubtitle.text = getString(R.string.gp_loading)
+        parseExecutor.execute {
+            val result = runCatching {
+                val bytes = assets.open(EXAMPLE_ASSET).use { it.readBytes() }
+                GpScoreParser.parse(bytes)
             }
+            deliverSong(generation, result)
+        }
+    }
+
+    private fun deliverSong(generation: Int, result: Result<GpSong>) {
+        mainHandler.post {
+            if (isFinishing || isDestroyed || generation != loadGeneration) return@post
+            result.onSuccess { song -> applySong(song) }
+                .onFailure { error ->
+                    binding.gpSubtitle.text = getString(R.string.gp_subtitle_empty)
+                    val message = (error as? GpParseException)?.message
+                        ?: error.message
+                        ?: getString(R.string.gp_error_parse)
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                }
         }
     }
 
@@ -238,10 +242,6 @@ class GpViewerActivity : AppCompatActivity() {
         transport?.release()
         currentSong = song
         lastBarIndex = -1
-        val firstTrack = song.tracks.firstOrNull()
-        currentGuitar = (firstTrack?.tuning?.size ?: 6) >= 6
-        audioSession.bassMode = !currentGuitar
-        audioSession.refresh()
 
         binding.gpFretboard.setSong(song, 0)
         binding.gpTabStrip.setSong(song, 0)
@@ -281,17 +281,20 @@ class GpViewerActivity : AppCompatActivity() {
 
     private fun handleNoteTap(note: GpNote) {
         transport?.seekTo(note.startMs)
-        currentTrack()?.let { track ->
-            if (note.stringIndex in track.tuning.indices) {
-                audioSession.pluck(note.stringIndex, note.midi)
-            }
+        val track = currentSong?.tracks?.getOrNull(note.trackIndex) ?: return
+        if (note.stringIndex in track.tuning.indices) {
+            synth.pluck(note.stringIndex, note.midi, track.isBass)
         }
     }
 
     private fun handleFretTap(stringIndex: Int, fret: Int) {
         val track = currentTrack() ?: return
         if (stringIndex in track.tuning.indices) {
-            audioSession.pluck(stringIndex, track.tuning[stringIndex] + track.capo + fret)
+            synth.pluck(
+                stringIndex,
+                track.tuning[stringIndex] + track.capo + fret,
+                track.isBass
+            )
         }
     }
 
@@ -440,16 +443,13 @@ class GpViewerActivity : AppCompatActivity() {
         val song = currentSong ?: return
         if (index !in song.tracks.indices) return
         active.selectTrack(index)
-        val track = song.tracks[index]
-        currentGuitar = track.tuning.size >= 6
-        audioSession.bassMode = !currentGuitar
-        audioSession.refresh()
+        val position = active.playheadMs.value
         binding.gpFretboard.setTrackIndex(index)
         binding.gpTabStrip.setTrackIndex(index)
         lastBarIndex = -1
         updateHeader()
-        updateBarText(0L)
-        updateProgress(0L, song.durationMs)
+        updateBarText(position)
+        updateProgress(position, song.durationMs)
     }
 
     // ---------------------------------------------------------------------
@@ -464,6 +464,7 @@ class GpViewerActivity : AppCompatActivity() {
         speedItem.isEnabled = active != null
         popup.menu.add(0, MENU_RESET, 1, getString(R.string.gp_reset_view))
         popup.menu.add(0, MENU_LEGEND, 2, getString(R.string.gp_techniques_title))
+        popup.menu.add(0, MENU_EXAMPLE, 3, getString(R.string.gp_example_menu))
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_SPEED -> {
@@ -476,6 +477,10 @@ class GpViewerActivity : AppCompatActivity() {
                 }
                 MENU_LEGEND -> {
                     showLegendDialog()
+                    true
+                }
+                MENU_EXAMPLE -> {
+                    loadExample()
                     true
                 }
                 else -> false
@@ -531,10 +536,13 @@ class GpViewerActivity : AppCompatActivity() {
 
     private companion object {
         const val KEY_URI = "gp_uri"
+        const val KEY_EXAMPLE = "gp_example"
+        const val EXAMPLE_ASSET = "gp/stairway_to_heaven.gp"
         const val PROGRESS_MAX = 1000
         const val MENU_SPEED = 1
         const val MENU_RESET = 2
         const val MENU_LEGEND = 3
+        const val MENU_EXAMPLE = 4
         val SPEEDS = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f)
         val LEGEND_TECHNIQUES = listOf(
             GpTechnique.NORMAL,

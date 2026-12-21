@@ -24,8 +24,12 @@ android {
         applicationId = "apk.mavier.dguitar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 8
+        versionName = "1.4.3"
+
+        ndk {
+            debugSymbolLevel = "SYMBOL_TABLE"
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

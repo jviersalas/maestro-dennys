@@ -58,7 +58,11 @@ data class GpTrack(
     val capo: Int,
     val notes: List<GpNote>,
     val maxFret: Int
-)
+) {
+    /** Tracks with fewer than six strings are treated as bass for the synth. */
+    val isBass: Boolean
+        get() = tuning.size < 6
+}
 
 data class GpSong(
     val title: String,
@@ -79,6 +83,22 @@ data class GpSong(
 
     fun notesStartingIn(trackIndex: Int, fromMs: Long, toMs: Long): List<GpNote> =
         indexes.getOrNull(trackIndex)?.startingIn(fromMs, toMs).orEmpty()
+
+    /** Notes from every track that start in the inclusive/exclusive interval. */
+    fun notesStartingInAll(fromMs: Long, toMs: Long): List<GpNote> {
+        if (toMs <= fromMs) return emptyList()
+        val result = ArrayList<GpNote>()
+        for (trackIndex in indexes.indices) {
+            result.addAll(indexes[trackIndex].startingIn(fromMs, toMs))
+        }
+        result.sortWith(
+            compareBy<GpNote> { it.startMs }
+                .thenBy { it.trackIndex }
+                .thenBy { it.stringIndex }
+                .thenBy { it.fret }
+        )
+        return result
+    }
 
     fun nextOnsetNotes(trackIndex: Int, timeMs: Long): List<GpNote> =
         indexes.getOrNull(trackIndex)?.nextOnset(timeMs).orEmpty()

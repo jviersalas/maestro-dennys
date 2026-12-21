@@ -6,10 +6,10 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Vertical fretboard measurements: strings run top-to-bottom, frets are
- * horizontal wires and fret numbers live in the right-hand gutter. Zoom and
- * scroll are intentionally passed to the helpers so the geometry stays pure
- * and testable.
+ * Vertical fretboard measurements: strings run vertically with the lowest
+ * (thickest) string on the left, frets are horizontal wires and fret numbers
+ * live in the right-hand gutter. Zoom and scroll are intentionally passed to
+ * the helpers so the geometry stays pure and testable.
  */
 class GpVerticalFretboardGeometry private constructor(
     val width: Float,
@@ -85,7 +85,7 @@ class GpVerticalFretboardGeometry private constructor(
                 stringXs[0] = (boardLeft + boardRight) * 0.5f
             } else {
                 for (index in 0 until count) {
-                    stringXs[index] = startX + (endX - startX) * index / (count - 1)
+                    stringXs[index] = endX - (endX - startX) * index / (count - 1)
                 }
             }
 

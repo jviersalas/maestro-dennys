@@ -50,13 +50,18 @@ class GpTransportTest {
     }
 
     private class RecordingSink(private val clock: () -> Long) : GpAudioSink {
-        data class Pluck(val timeMs: Long, val stringIndex: Int, val midi: Int)
+        data class Pluck(
+            val timeMs: Long,
+            val stringIndex: Int,
+            val midi: Int,
+            val bass: Boolean = false
+        )
 
         val plucks = mutableListOf<Pluck>()
         var silences = 0
 
-        override fun pluck(stringIndex: Int, midi: Int) {
-            plucks.add(Pluck(clock(), stringIndex, midi))
+        override fun pluck(stringIndex: Int, midi: Int, bass: Boolean) {
+            plucks.add(Pluck(clock(), stringIndex, midi, bass))
         }
 
         override fun silence() {
@@ -130,7 +135,7 @@ class GpTransportTest {
     }
 
     @Test
-    fun playsChordNotesTogetherAndFinishesAtTheEnd() {
+    fun playsChordNotesFromEveryTrackTogetherAndFinishesAtTheEnd() {
         val (scheduler, sink, transport) = setup()
         assertEquals(GpPlaybackStatus.IDLE, transport.state.value.status)
 
@@ -138,14 +143,18 @@ class GpTransportTest {
 
         assertEquals(GpPlaybackStatus.PLAYING, transport.state.value.status)
         assertEquals(
-            listOf(RecordingSink.Pluck(0, 0, 60), RecordingSink.Pluck(0, 1, 62)),
+            listOf(
+                RecordingSink.Pluck(0, 0, 60),
+                RecordingSink.Pluck(0, 1, 62),
+                RecordingSink.Pluck(0, 0, 63, bass = true)
+            ),
             sink.plucks
         )
         assertEquals(setOf(1L, 2L), transport.activeNoteIds.value)
 
         scheduler.advanceBy(500)
         assertEquals(500L, transport.playheadMs.value)
-        assertEquals(3, sink.plucks.size)
+        assertEquals(4, sink.plucks.size)
         assertEquals(RecordingSink.Pluck(500, 2, 62), sink.plucks.last())
         assertEquals(setOf(3L), transport.activeNoteIds.value)
 
@@ -158,13 +167,13 @@ class GpTransportTest {
         assertEquals(GpPlaybackStatus.FINISHED, transport.state.value.status)
         assertEquals(2000L, transport.playheadMs.value)
         assertEquals(1, sink.silences)
-        assertEquals(4, sink.plucks.size)
+        assertEquals(5, sink.plucks.size)
 
         // Pressing play again restarts from the beginning.
         transport.play()
         assertEquals(0L, transport.playheadMs.value)
         assertEquals(GpPlaybackStatus.PLAYING, transport.state.value.status)
-        assertEquals(6, sink.plucks.size)
+        assertEquals(8, sink.plucks.size)
     }
 
     @Test
@@ -179,16 +188,16 @@ class GpTransportTest {
         assertEquals(200L, transport.playheadMs.value)
         assertEquals(200L, transport.positionNow())
         assertEquals(1, sink.silences)
-        assertEquals(2, sink.plucks.size)
+        assertEquals(3, sink.plucks.size)
 
         scheduler.advanceBy(300)
         assertEquals(200L, transport.playheadMs.value)
 
         transport.play()
-        assertEquals(2, sink.plucks.size)
+        assertEquals(3, sink.plucks.size)
         scheduler.advanceBy(300)
         assertEquals(500L, transport.playheadMs.value)
-        assertEquals(3, sink.plucks.size)
+        assertEquals(4, sink.plucks.size)
         assertEquals(2, sink.plucks.last().stringIndex)
         assertEquals(62, sink.plucks.last().midi)
     }
@@ -235,7 +244,7 @@ class GpTransportTest {
         assertEquals(2f, transport.state.value.speed)
         scheduler.advanceBy(300)
         assertEquals(600L, transport.playheadMs.value)
-        assertEquals(3, sink.plucks.size)
+        assertEquals(4, sink.plucks.size)
 
         transport.setSpeed(0.5f)
         scheduler.advanceBy(200)
@@ -247,7 +256,7 @@ class GpTransportTest {
     }
 
     @Test
-    fun selectingTrackResetsAndPlaysOnlyThatTrack() {
+    fun selectingTrackChangesTheVisibleTrackWhileAllTracksKeepPlaying() {
         val (scheduler, sink, transport) = setup()
         transport.play()
         scheduler.advanceBy(100)
@@ -257,18 +266,28 @@ class GpTransportTest {
         transport.selectTrack(1)
 
         assertEquals(1, transport.state.value.trackIndex)
-        assertEquals(GpPlaybackStatus.IDLE, transport.state.value.status)
-        assertEquals(0L, transport.playheadMs.value)
+        assertEquals(GpPlaybackStatus.PLAYING, transport.state.value.status)
+        assertEquals(100L, transport.playheadMs.value)
         assertEquals("Bass", transport.currentTrack?.name)
-        assertEquals(1, sink.silences)
+        assertEquals(0, sink.silences)
+        assertTrue(sink.plucks.isEmpty())
+        assertEquals(setOf(5L), transport.activeNoteIds.value)
 
-        transport.play()
-        assertEquals(listOf(RecordingSink.Pluck(100, 0, 63)), sink.plucks)
-        assertEquals(setOf(5L), transport.activeNoteIds.value)
-        scheduler.advanceBy(1000)
+        scheduler.advanceBy(400)
+        assertEquals(500L, transport.playheadMs.value)
+        assertEquals(listOf(RecordingSink.Pluck(500, 2, 62)), sink.plucks)
+
+        scheduler.advanceBy(500)
         assertEquals(1000L, transport.playheadMs.value)
+        assertEquals(RecordingSink.Pluck(1000, 3, 60), sink.plucks.last())
         assertEquals(setOf(5L), transport.activeNoteIds.value)
-        scheduler.advanceBy(1000)
+
+        scheduler.advanceBy(200)
+        assertEquals(1200L, transport.playheadMs.value)
+        // The bass note has ended; active ids follow the visible bass track.
+        assertTrue(transport.activeNoteIds.value.isEmpty())
+
+        scheduler.advanceBy(800)
         assertEquals(GpPlaybackStatus.FINISHED, transport.state.value.status)
     }
 
@@ -281,7 +300,7 @@ class GpTransportTest {
 
         assertEquals(0L, transport.playheadMs.value)
         assertTrue(sink.silences >= 1)
-        assertEquals(2, sink.plucks.size)
+        assertEquals(3, sink.plucks.size)
         assertEquals(GpPlaybackStatus.IDLE, transport.state.value.status)
     }
 }

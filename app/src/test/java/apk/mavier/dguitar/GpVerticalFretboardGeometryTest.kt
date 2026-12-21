@@ -20,15 +20,15 @@ class GpVerticalFretboardGeometryTest {
     )!!
 
     @Test
-    fun sixStringsRunLeftToRightInsideTheBoard() {
+    fun sixStringsRunFromLowestOnTheLeftToHighestOnTheRight() {
         val geo = geometry()
         assertEquals(14f, geo.boardLeft, delta)
         assertEquals(1050f, geo.boardRight, delta)
         assertEquals(6, geo.stringXs.size)
-        assertEquals(28f, geo.stringXs.first(), delta)
-        assertEquals(1036f, geo.stringXs.last(), delta)
+        assertEquals(1036f, geo.stringXs.first(), delta)
+        assertEquals(28f, geo.stringXs.last(), delta)
         for (index in 1 until geo.stringXs.size) {
-            assertTrue(geo.stringXs[index] > geo.stringXs[index - 1])
+            assertTrue(geo.stringXs[index] < geo.stringXs[index - 1])
         }
         assertTrue(geo.stringXs.all { it in geo.boardLeft..geo.boardRight })
     }

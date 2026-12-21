@@ -107,6 +107,27 @@ Una app hecha con respeto y cariño para la música de Mariara, Venezuela.
 - **Política de privacidad**:
   `https://jviersalas.github.io/maestro-dennys/privacy.html`
 
+## Notas de la versión (1.4.3)
+
+- El módulo Guitar Pro ahora se llama **Lector de tabs**.
+- La app se muestra como **Maestro Dennys** en el lanzador.
+- Ejemplo incluido de *Stairway To Heaven* (Led Zeppelin) en Lector de tabs.
+
+## Notas de la versión (1.4.2)
+
+- Lector de tabs incluye de ejemplo el tema *Stairway To Heaven* (Led Zeppelin),
+  accesible desde el menú «...» del módulo.
+- Corrección del cierre inesperado durante la reproducción de varios
+  instrumentos a la vez.
+
+## Notas de la versión (1.4.1)
+
+- Nuevo módulo Lector de tabs: abre archivos `.gp`, `.gp3`, `.gp4`, `.gp5` y `.gpx`
+  con mástil vertical interactivo y tira de TAB de dos compases.
+- Reproducción de todas las pistas de cuerda a la vez (guitarra y bajo) con el
+  sintetizador interno; el selector de pista solo cambia la vista.
+- Toque en notas y trastes para escuchar y saltar a cualquier punto de la canción.
+
 ## Notas de la versión (1.3)
 
 - Créditos y homenaje al Maestro Dennys Ruiz, con su familia, los creadores y sus redes.

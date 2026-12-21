@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">DGuitar</string>
+    <string name="app_name">Maestro Dennys</string>
 
     <string name="note_c">C</string>
     <string name="mode_scale">Escala</string>
@@ -605,10 +605,10 @@
     <string name="guide_tuner_restart_body">Reinicia la detección automática cuando quieras.</string>
     <string name="guide_tuner_auto_title">Modo automático</string>
     <string name="guide_tuner_auto_body">Auto detecta la cuerda más cercana. Toca una cuerda para cambiarla a manual.</string>
-    <!-- Guitar Pro viewer -->
-    <string name="module_guitar_pro">Guitar Pro</string>
+    <!-- Lector de tabs (Guitar Pro) -->
+    <string name="module_guitar_pro">Lector de tabs</string>
     <string name="module_guitar_pro_desc">Abre archivos .gp, .gp3, .gp4, .gp5 y .gpx y sigue cada nota en el mástil.</string>
-    <string name="gp_title">Guitar Pro</string>
+    <string name="gp_title">Lector de tabs</string>
     <string name="gp_subtitle_empty">Abre un archivo .gp para ver el mástil</string>
     <string name="gp_loading">Cargando partitura…</string>
     <string name="gp_open_file">Abrir .gp</string>
@@ -631,12 +631,13 @@
     <string name="gp_bpm_value">%1$d BPM</string>
     <string name="gp_capo_value">Cejilla %1$d</string>
     <string name="gp_error_unreadable">No se pudo abrir el archivo</string>
-    <string name="gp_error_parse">No se pudo leer el archivo de Guitar Pro</string>
+    <string name="gp_error_parse">No se pudo leer el archivo de tablatura</string>
     <string name="gp_open_short">Abrir</string>
     <string name="gp_more_options">Más opciones</string>
     <string name="gp_more_symbol">⋮</string>
     <string name="gp_speed_menu">Velocidad: %1$s</string>
     <string name="gp_techniques_title">Técnicas</string>
+    <string name="gp_example_menu">Ejemplo: Stairway To Heaven</string>
     <string name="gp_progress_description">Progreso de la canción</string>
     <string name="gp_tab_description">Tablatura de dos compases</string>
     <string name="gp_tab_empty">Abre un archivo .gp para ver el TAB</string>

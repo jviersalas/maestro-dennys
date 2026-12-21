@@ -29,7 +29,7 @@ import kotlin.math.sin
 
 /**
  * Interactive vertical fretboard for Guitar Pro files. Strings run vertically
- * (highest string on the left), frets are horizontal wires that grow downwards
+ * (lowest string on the left), frets are horizontal wires that grow downwards
  * and fret numbers sit in the right-hand gutter. It supports any string count
  * and tuning, highlights active notes with a color per technique, previews
  * upcoming notes, supports vertical pinch zoom / pan, and tap-to-preview frets

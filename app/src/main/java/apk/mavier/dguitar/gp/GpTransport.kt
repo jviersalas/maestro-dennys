@@ -15,11 +15,11 @@ data class GpTransportState(
 
 /** Audio output consumed by the transport; implemented on top of the app's sampler. */
 interface GpAudioSink {
-    fun pluck(stringIndex: Int, midi: Int)
+    fun pluck(stringIndex: Int, midi: Int, bass: Boolean = false)
     fun silence()
 
     object Silent : GpAudioSink {
-        override fun pluck(stringIndex: Int, midi: Int) = Unit
+        override fun pluck(stringIndex: Int, midi: Int, bass: Boolean) = Unit
         override fun silence() = Unit
     }
 }
@@ -153,17 +153,9 @@ class GpTransport(
 
     fun selectTrack(index: Int) {
         if (index !in song.tracks.indices) return
-        if (index == trackIndex && _state.value.status == GpPlaybackStatus.IDLE) return
-        cancelTick()
-        sink.silence()
-        anchorPositionMs = 0L
-        anchorClockMs = clock()
-        lastPositionMs = 0L
-        _state.value = _state.value.copy(
-            status = GpPlaybackStatus.IDLE,
-            trackIndex = index
-        )
-        publish(0L)
+        if (index == trackIndex) return
+        _state.value = _state.value.copy(trackIndex = index)
+        publish(currentPosition())
     }
 
     fun setSpeed(speed: Float) {
@@ -240,9 +232,10 @@ class GpTransport(
 
     private fun triggerNotes(fromInclusive: Long, toExclusive: Long) {
         if (toExclusive <= fromInclusive) return
-        val notes = song.notesStartingIn(trackIndex, fromInclusive, toExclusive)
+        val notes = song.notesStartingInAll(fromInclusive, toExclusive)
         for (note in notes) {
-            sink.pluck(note.stringIndex, note.midi)
+            val bass = song.tracks.getOrNull(note.trackIndex)?.isBass == true
+            sink.pluck(note.stringIndex, note.midi, bass)
         }
     }
 

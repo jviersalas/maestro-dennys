@@ -109,6 +109,22 @@ class GpModelsTest {
     }
 
     @Test
+    fun notesStartingInAllMergeEveryTrackInTimeOrder() {
+        val song = song()
+        assertEquals(listOf(1L, 2L, 5L), song.notesStartingInAll(0, 500).map { it.id })
+        assertEquals(listOf(3L), song.notesStartingInAll(500, 1000).map { it.id })
+        assertEquals(listOf(4L), song.notesStartingInAll(1000, 1800).map { it.id })
+        assertTrue(song.notesStartingInAll(1000, 1000).isEmpty())
+    }
+
+    @Test
+    fun tracksWithFewerThanSixStringsAreBass() {
+        val song = song()
+        assertTrue(!song.tracks[0].isBass)
+        assertTrue(song.tracks[1].isBass)
+    }
+
+    @Test
     fun barIndexTracksPlaybackPosition() {
         val song = song()
         assertEquals(0, song.barIndexAt(0))
