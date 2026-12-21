@@ -31,6 +31,7 @@ import apk.mavier.dguitar.presentation.guide.android.guideSnapshot
 import apk.mavier.dguitar.presentation.guide.android.putGuideSnapshot
 import apk.mavier.dguitar.presentation.guide.android.takeGuideRequest
 import apk.mavier.dguitar.presentation.guide.android.viewTarget
+import apk.mavier.dguitar.presentation.gp.GpViewerActivity
 import apk.mavier.dguitar.presentation.improvisation.ImprovisationActivity
 import apk.mavier.dguitar.presentation.main.MainActivity
 import apk.mavier.dguitar.presentation.modulation.ModulationActivity
@@ -208,8 +209,13 @@ class LearningMenuActivity : AppCompatActivity() {
             LearningDestination.SONGBOOK -> openSongbook()
             LearningDestination.CIRCLE_OF_FIFTHS -> openCircleOfFifths()
             LearningDestination.MODULATION -> openModulation()
+            LearningDestination.GUITAR_PRO -> openGuitarPro()
             LearningDestination.TUNER -> openTuner()
         }
+    }
+
+    private fun openGuitarPro() {
+        startActivity(Intent(this, GpViewerActivity::class.java))
     }
 
     private fun openMain(mode: ViewMode, openGuided: Boolean = false) {

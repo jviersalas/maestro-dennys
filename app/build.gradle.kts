@@ -24,8 +24,12 @@ android {
         applicationId = "apk.mavier.dguitar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 10
+        versionName = "1.4.5"
+
+        ndk {
+            debugSymbolLevel = "SYMBOL_TABLE"
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -83,6 +87,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.material)
+    implementation(libs.alphaTab)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     androidTestImplementation(libs.androidx.espresso.core)

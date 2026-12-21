@@ -22,6 +22,15 @@ class LearningModuleCatalogTest {
     }
 
     @Test
+    fun guitarProModuleIsAvailable() {
+        val module = LearningModuleCatalog.modules(guitar = true)
+            .firstOrNull { it.destination == LearningDestination.GUITAR_PRO }
+
+        assertTrue(module != null)
+        assertTrue(module!!.enabled)
+    }
+
+    @Test
     fun chordsAreDisabledOnBass() {
         val chords = LearningModuleCatalog.modules(guitar = false)
             .first { it.destination == LearningDestination.MAIN_CHORDS }

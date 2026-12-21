@@ -4,7 +4,6 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlin.math.pow
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.random.Random
@@ -28,8 +27,7 @@ class GuitarSynth : AudioOutput {
 
     private companion object {
         const val SAMPLE_RATE = 44100
-        const val MAX_VOICES = 8
-        const val BASS_MAX_VOICES = 4
+        const val MAX_VOICES = 24
         const val DRUM_MAX_VOICES = 16
         const val CHUNK = 512
         const val MASTER_GAIN = 0.22f
@@ -45,8 +43,9 @@ class GuitarSynth : AudioOutput {
     @Volatile
     private var running = false
 
-    private val voices = CopyOnWriteArrayList<PlayableVoice>()
-    private val percussionVoices = CopyOnWriteArrayList<PlayableVoice>()
+    private val voices = ArrayList<PlayableVoice>()
+    private val percussionVoices = ArrayList<PlayableVoice>()
+    private val voicesLock = Any()
     private val percussionLock = Any()
     private val pendingPercussion = ArrayList<PendingPercussion>()
 
@@ -115,7 +114,7 @@ class GuitarSynth : AudioOutput {
             worker?.join(500)
         } catch (_: InterruptedException) {
         }
-        voices.clear()
+        synchronized(voicesLock) { voices.clear() }
         clearPercussion()
         try {
             track?.pause()
@@ -127,8 +126,13 @@ class GuitarSynth : AudioOutput {
     }
 
     override fun pluck(stringIndex: Int, midi: Int) {
+        pluck(stringIndex, midi, bassMode)
+    }
+
+    /** Plays a note with an explicit guitar/bass timbre, used by multi-track playback. */
+    fun pluck(stringIndex: Int, midi: Int, bass: Boolean) {
         if (!running) return
-        val isBass = bassMode
+        val isBass = bass
         val font = soundFont
         if (font != null) {
             val zones = font.zonesFor(
@@ -138,23 +142,30 @@ class GuitarSynth : AudioOutput {
                 soundFontProgram
             )
             if (zones.isNotEmpty()) {
-                zones.forEach { zone ->
-                    trimVoices(MAX_VOICES - 1)
-                    voices.add(Sf2Voice(zone, midi, SAMPLE_RATE, SF2_VELOCITY))
+                val newVoices = zones.map { zone ->
+                    Sf2Voice(zone, midi, SAMPLE_RATE, SF2_VELOCITY)
+                }
+                synchronized(voicesLock) {
+                    for (voice in newVoices) {
+                        trimVoices(MAX_VOICES - 1)
+                        voices.add(voice)
+                    }
                 }
                 return
             }
         }
-        val maxVoices = if (isBass) BASS_MAX_VOICES else MAX_VOICES
-        trimVoices(maxVoices - 1)
-        voices.add(Voice(frequency(midi), stringIndex, isBass))
+        val voice = Voice(frequency(midi), stringIndex, isBass)
+        synchronized(voicesLock) {
+            trimVoices(MAX_VOICES - 1)
+            voices.add(voice)
+        }
     }
 
     fun setSoundFont(font: Sf2SoundFont?, bank: Int = 0, program: Int = 0) {
         soundFont = font
         soundFontBank = bank
         soundFontProgram = program
-        voices.clear()
+        synchronized(voicesLock) { voices.clear() }
     }
 
     /** Stops every currently ringing note without stopping the audio engine. */
@@ -165,7 +176,7 @@ class GuitarSynth : AudioOutput {
 
     /** Stops the string voices but leaves queued drum strokes untouched. */
     override fun silenceStrings() {
-        voices.clear()
+        synchronized(voicesLock) { voices.clear() }
     }
 
     override fun loadSoundFont(font: Sf2SoundFont?) {
@@ -193,10 +204,13 @@ class GuitarSynth : AudioOutput {
     }
 
     override fun clearPercussion() {
-        synchronized(percussionLock) { pendingPercussion.clear() }
-        percussionVoices.clear()
+        synchronized(percussionLock) {
+            pendingPercussion.clear()
+            percussionVoices.clear()
+        }
     }
 
+    /** Must be called while holding [voicesLock]. */
     private fun trimVoices(maxSize: Int) {
         while (voices.size > maxSize) {
             val oldest = voices.minByOrNull { it.ageSamples } ?: break
@@ -204,6 +218,7 @@ class GuitarSynth : AudioOutput {
         }
     }
 
+    /** Must be called while holding [percussionLock]. */
     private fun trimPercussionVoices(maxSize: Int) {
         while (percussionVoices.size > maxSize) {
             val oldest = percussionVoices.minByOrNull { it.ageSamples } ?: break
@@ -211,22 +226,22 @@ class GuitarSynth : AudioOutput {
         }
     }
 
+    /** Must be called while holding [percussionLock]. */
     private fun triggerPendingPercussion() {
-        synchronized(percussionLock) {
-            if (pendingPercussion.isEmpty()) return
-            val iterator = pendingPercussion.iterator()
-            while (iterator.hasNext()) {
-                val hit = iterator.next()
-                if (hit.framesUntil <= 0) {
-                    iterator.remove()
-                    spawnPercussion(hit.note, hit.velocity)
-                } else {
-                    hit.framesUntil--
-                }
+        if (pendingPercussion.isEmpty()) return
+        val iterator = pendingPercussion.iterator()
+        while (iterator.hasNext()) {
+            val hit = iterator.next()
+            if (hit.framesUntil <= 0) {
+                iterator.remove()
+                spawnPercussion(hit.note, hit.velocity)
+            } else {
+                hit.framesUntil--
             }
         }
     }
 
+    /** Must be called while holding [percussionLock]. */
     private fun spawnPercussion(note: Int, velocity: Int) {
         val font = percussionFont
         if (font != null) {
@@ -262,17 +277,17 @@ class GuitarSynth : AudioOutput {
             val isBass = bassMode
             val hasSoundFont = soundFont != null
             for (i in 0 until CHUNK) {
-                triggerPendingPercussion()
-
                 var strings = 0f
-                var index = 0
-                while (index < voices.size) {
-                    val voice = voices[index]
-                    strings += voice.next()
-                    if (voice.finished) {
-                        voices.removeAt(index)
-                    } else {
-                        index++
+                synchronized(voicesLock) {
+                    var index = 0
+                    while (index < voices.size) {
+                        val voice = voices[index]
+                        strings += voice.next()
+                        if (voice.finished) {
+                            voices.removeAt(index)
+                        } else {
+                            index++
+                        }
                     }
                 }
                 if (isBass && !hasSoundFont) {
@@ -282,14 +297,17 @@ class GuitarSynth : AudioOutput {
                 strings *= if (isBass) BASS_MASTER_GAIN else MASTER_GAIN
 
                 var drums = 0f
-                var drumIndex = 0
-                while (drumIndex < percussionVoices.size) {
-                    val voice = percussionVoices[drumIndex]
-                    drums += voice.next()
-                    if (voice.finished) {
-                        percussionVoices.removeAt(drumIndex)
-                    } else {
-                        drumIndex++
+                synchronized(percussionLock) {
+                    triggerPendingPercussion()
+                    var drumIndex = 0
+                    while (drumIndex < percussionVoices.size) {
+                        val voice = percussionVoices[drumIndex]
+                        drums += voice.next()
+                        if (voice.finished) {
+                            percussionVoices.removeAt(drumIndex)
+                        } else {
+                            drumIndex++
+                        }
                     }
                 }
 
