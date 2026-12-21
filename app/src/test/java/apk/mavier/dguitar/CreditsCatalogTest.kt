@@ -14,7 +14,7 @@ class CreditsCatalogTest {
         assertEquals("Dennys Ruiz", content.honoreeName)
         assertTrue(content.honoreeDates.contains("2026"))
         assertEquals(
-            listOf("Yetsi Laya", "Liam David Ruiz López", "Gael David Ruiz Laya"),
+            listOf("Yetsi Laya", "Liam", "Gael"),
             content.family.map { it.name }
         )
         val wife = content.family.first()

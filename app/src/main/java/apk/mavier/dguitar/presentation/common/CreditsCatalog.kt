@@ -59,12 +59,12 @@ object CreditsCatalog {
                 isFamily = true
             ),
             CreditPerson(
-                "Liam David Ruiz López",
+                "Liam",
                 "Hijo de Dennys Ruiz",
                 isFamily = true
             ),
             CreditPerson(
-                "Gael David Ruiz Laya",
+                "Gael",
                 "Hijo de Dennys Ruiz",
                 isFamily = true
             ),
