@@ -107,6 +107,12 @@ Una app hecha con respeto y cariño para la música de Mariara, Venezuela.
 - **Política de privacidad**:
   `https://jviersalas.github.io/maestro-dennys/privacy.html`
 
+## Notas de la versión (1.4.4)
+
+- Nombre de la app **Maestro Dennys** en el lanzador.
+- Lector de tabs con el ejemplo *Stairway To Heaven* incluido.
+- Corrección del cierre inesperado al reproducir varios instrumentos.
+
 ## Notas de la versión (1.4.3)
 
 - El módulo Guitar Pro ahora se llama **Lector de tabs**.
