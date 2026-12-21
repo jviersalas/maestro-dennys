@@ -29,7 +29,7 @@ cada módulo con el mástil siempre como protagonista.
   secuencia. Elige de 1 a 6 cuerdas para enfocarte en lo que necesitas.
 - **Acordes**: forma acordes y descubre sus notas, voicings, cejillas y
   diagramas. Incluye púa para escucharlos y patrones de rasgueo.
-- **Progresión**: más de 130 progresiones guiadas por estilo (rock, pop, blues,
+- **Progresión**: 120 progresiones guiadas por estilo (rock, pop, blues,
   jazz, funk/soul, metal, flamenco/latino) con escala sugerida, metrónomo,
   transposición instantánea y repetición en bucle.
 - **Improvisación**: crea y guarda tus progresiones, practica sobre el mástil con
@@ -91,6 +91,20 @@ Una app hecha con respeto y cariño para la música de Mariara, Venezuela.
   guardan solo en el almacenamiento local del dispositivo.
 - **URL de la política de privacidad**:
   `https://jviersalas.github.io/maestro-dennys/privacy.html`
+
+## Propiedad intelectual (a revisar)
+
+Los ejemplos incluidos usan material de terceros. Antes de publicar, confirma que
+tienes derecho a distribuirlos:
+
+- **Stairway To Heaven** (Led Zeppelin): tablatura completa en `assets/gp/`.
+- **Atado a un Sentimiento** (Miguel Mateos): incluye la letra completa.
+- **Hey Jude / Yesterday** (The Beatles): solo acordes y título (sin letra).
+
+Los acordes y los títulos por sí solos suelen poder usarse como referencia
+didáctica, pero la **letra** y la **tablatura** completas son obras protegidas.
+Considera sustituirlas por ejemplos propios o de dominio público, u obtener
+permiso del titular de los derechos.
 
 ## Seguridad de los datos (formulario de Play)
 

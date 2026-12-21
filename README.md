@@ -25,6 +25,19 @@
 
 ## Novedades
 
+- **Lector de tabs (Guitar Pro)**: abre archivos **`.gp`, `.gp3`, `.gp4`, `.gp5`
+  y `.gpx`**, elige la pista, sigue cada nota en un mástil vertical y reproduce
+  la tablatura con velocidad ajustable, salto de compás y guía de técnicas.
+  Incluye un ejemplo listo para abrir.
+- **Modulación paso a paso**: guía en cuatro pantallas (**Rueda · Ruta · Puente
+  · Práctica**) para cambiar de tonalidad, con distancia entre tonalidades,
+  modulación directa, por pivote o cromática, reproducción del puente y un reto
+  para identificar el acorde donde ocurre el cambio.
+- **Círculo de quintas**: módulo propio con rueda de tonalidades, armadura,
+  acordes diatónicos, progresiones sugeridas y reproducción de escala o
+  progresión.
+- **Guías de primera vez**: cada módulo muestra una guía paso a paso la primera
+  vez y se puede repetir desde el botón de ayuda.
 - **Cancionero más completo**: favoritos, búsqueda por título o artista y filtro
   de recientes. Cada canción guarda su **capo** y su **transposición** sin tocar
   los acordes originales, admite compás **4/4, 3/4 y 6/8** y puede sonar con
@@ -37,7 +50,8 @@
   practicas y fíltralas desde el mismo diálogo.
 - **Onboarding una sola vez**: la primera vez eliges guitarra o bajo; después
   entras al **panel de módulos** para elegir Acordes, Escalas, Progresión,
-  Improvisación o Afinación, y puedes volver a él desde cualquier módulo.
+  Improvisación, Círculo de quintas, Modulación, Lector de tabs, Cancionero o
+  Afinación, y puedes volver a él desde cualquier módulo.
 - **Módulos de aprendizaje**: panel con portadas propias, acceso directo a cada
   sección y botón para cambiar de instrumento sin reiniciar el recorrido.
 - **Cancionero**: guarda canciones con sus partes (verso, coro, puente…),
@@ -55,7 +69,7 @@
   sincronizados con la improvisación, botón de activación rápida, selector de
   patrón y opción **Sin batería**. Incluye un sintetizador de percusión de
   respaldo si el kit no carga.
-- **Progresiones guiadas**: catálogo de **133 progresiones** por estilo (rock,
+- **Progresiones guiadas**: catálogo de **120 progresiones** por estilo (rock,
   pop, blues, jazz, funk/soul, metal y flamenco/latino) con escala sugerida,
   transposición instantánea a cualquier tonalidad, botón **Practicar** y opción
   de **Loop** para repetir la progresión al terminar.
@@ -96,10 +110,13 @@
 | **Instrumentos** | Guitarra 6 cuerdas · Bajo 4 y 5 cuerdas |
 | **Afinaciones** | Estándar, Drop D, medio tono abajo, DADGAD, Open G, Open E |
 | **Escalas** | 51 escalas y modos · filtros por familia · vista previa de grados |
-| **Acordes** | 24 tipos de acorde |
+| **Acordes** | 25 tipos de acorde |
 | **Afinador** | Automático y manual · guía ↑ Sube / ↓ Baja · EN TONO · reinicio |
 | **Improvisación** | 40–220 BPM · progresiones guardadas · metrónomo · batería pop/rock |
-| **Progresiones guiadas** | 133 progresiones por estilo · loop · transposición libre |
+| **Progresiones guiadas** | 120 progresiones por estilo · loop · transposición libre |
+| **Círculo de quintas** | Rueda de tonalidades · armadura · acordes diatónicos · progresiones |
+| **Modulación** | Directa, pivote y cromática · puente armónico · práctica con reto |
+| **Lector de tabs** | `.gp`, `.gp3`, `.gp4`, `.gp5`, `.gpx` · pistas · reproducción |
 | **Cancionero** | Favoritos, búsqueda, capo/tono, 4/4–3/4–6/8, batería y rasgueo |
 | **Batería** | 11 patrones (4/4, 3/4 y 6/8) · SF2 Tama Rock Star · respaldo sintetizado |
 | **Rasgueos** | 11 patrones · editor de patrones propios · guía animada y sonido |
@@ -116,14 +133,17 @@
 3. [Acordes](#acordes)
 4. [Armonización](#armonización)
 5. [Progresiones guiadas](#progresiones-guiadas)
-6. [Improvisación](#improvisación)
-7. [Sonido](#sonido)
-8. [Otras herramientas](#otras-herramientas)
-9. [Calidad y pruebas](#calidad-y-pruebas)
-10. [Cómo ejecutar](#cómo-ejecutar)
-11. [Estructura del proyecto](#estructura-del-proyecto)
-12. [Sobre Dennys Ruiz](#sobre-dennys-ruiz)
-13. [Creadores y agradecimientos](#creadores-y-agradecimientos)
+6. [Círculo de quintas](#círculo-de-quintas)
+7. [Modulación](#modulación)
+8. [Improvisación](#improvisación)
+9. [Lector de tabs](#lector-de-tabs)
+10. [Sonido](#sonido)
+11. [Otras herramientas](#otras-herramientas)
+12. [Calidad y pruebas](#calidad-y-pruebas)
+13. [Cómo ejecutar](#cómo-ejecutar)
+14. [Estructura del proyecto](#estructura-del-proyecto)
+15. [Sobre Dennys Ruiz](#sobre-dennys-ruiz)
+16. [Creadores y agradecimientos](#creadores-y-agradecimientos)
 
 ---
 
@@ -192,7 +212,7 @@ Se dibujan las notas del acorde, su formación y sus grados. En guitarra puedes
 
 | Familia | Acordes incluidos |
 |---|---|
-| **Tríadas** | Mayor, Menor, 5 (power), Disminuido, Aumentado, Sus2, Sus4 |
+| **Tríadas** | Mayor, Menor, 5 (power), Disminuido, Aumentado, Aumentado (#5), Sus2, Sus4 |
 | **Séptimas** | 7, Maj7, m7, dim7, m7b5, mMaj7, 7#5, maj7#5, dimMaj7, 7sus2, 7sus4 |
 | **Extensiones** | 6, m6, add9, 9, m9, Maj9 |
 
@@ -280,6 +300,41 @@ durante la práctica.
 
 ---
 
+## Círculo de quintas
+
+Un módulo propio para recorrer las tonalidades y entender sus relaciones:
+
+- **Rueda de tonalidades**: toca una tonalidad para escucharla y mantenla
+  pulsada para ver sus notas.
+- Cambio entre **mayor** y **menor** (relativa), con la **armadura** de la
+  tonalidad (sostenidos o bemoles) y botón para mostrar bemoles o sostenidos.
+- **Escala y acordes diatónicos** de la tonalidad con sus grados; toca una nota
+  o un acorde para escucharlo.
+- **Progresiones** sugeridas para la tonalidad actual, con reproducción de la
+  escala o de la progresión completa y botón **Detener**.
+- Guía de primera vez y botón de ayuda para repetirla.
+
+---
+
+## Modulación
+
+Una guía en cuatro pasos para aprender a cambiar de tonalidad:
+
+1. **Rueda**: elige la tonalidad de origen; toca una tonalidad para escucharla y
+   mantenla pulsada para ver sus notas.
+2. **Ruta**: elige origen y destino (arrastra o toca la ficha y después la
+   rueda). Muestra la **distancia** entre tonalidades (cerca, media o lejana) y
+   la variante de modulación: **directa**, por **pivote** o **cromática**, con
+   botón **Intercambiar**.
+3. **Puente**: construye el puente armónico piedra a piedra. El pivote pertenece
+   a las dos tonalidades; puedes reproducir el puente y ver el rol de cada
+   acorde (tónica, dominante, pivote…).
+4. **Práctica**: escucha **Solo origen**, **Solo destino** o la **modulación
+   completa**, ajusta el tempo (60/90/120) y responde el reto **«¿En qué acorde
+   ocurrió el cambio?»**.
+
+---
+
 ## Improvisación
 
 Un laboratorio para crear progresiones por secciones y practicar sobre ellas:
@@ -312,6 +367,22 @@ Un laboratorio para crear progresiones por secciones y practicar sobre ellas:
 - **Toca el mástil** para escuchar la nota, tanto en guitarra como en bajo.
 - El mástil resalta el acorde actual y el siguiente mientras suena la progresión,
   con barra de progreso por compás.
+
+---
+
+## Lector de tabs
+
+El **Lector de tabs** abre archivos de Guitar Pro y los reproduce mientras cada
+nota se sigue en un mástil vertical y en una tablatura de dos compases:
+
+- Formatos **`.gp`, `.gp3`, `.gp4`, `.gp5` y `.gpx`**, abiertos desde el
+  dispositivo con **Abrir .gp**.
+- **Selector de pista** para elegir entre las pistas del archivo (guitarra, bajo…).
+- Reproducción con **velocidad ajustable**, botones **Compás anterior /
+  siguiente**, barra de progreso y **BPM** y **cejilla** de la pista actual.
+- Paleta de **técnicas** (hammer-on, pull-off, slide, bend…) con su significado.
+- Toca una nota del mástil para escucharla con el sintetizador.
+- Incluye un **ejemplo listo para abrir** («Stairway To Heaven»).
 
 ---
 
@@ -412,7 +483,10 @@ El proyecto incluye tests JVM para la lógica que no depende de Android:
 - cancionero, pasos de canción, playback y codec `.MDennys`,
 - geometría del mástil, voicings y detección de cejillas,
 - analizador de tono (YIN), afinador, guía de afinación, armónicos,
-  estabilización y resolución de cuerda.
+  estabilización y resolución de cuerda,
+- lector de tabs (parser de Guitar Pro), transporte, geometría del mástil
+  vertical y ventana de tablatura,
+- modulación, círculo de quintas y guías de primera vez.
 
 ### Módulos compartidos
 
@@ -494,10 +568,17 @@ Luego compila:
 El APK firmado se genera como `app/build/outputs/apk/release/maestro-dennys.apk`,
 con **R8** activo. El `debug` no se minifica y pesa más; es normal.
 
-> El archivo `keystore.properties` y los `.jks` **no** se versionan. Si publicas
+> El archivo `keystore.properties` y los `.jks` **no** se versionan (están en
+> `.gitignore`). **Nunca los subas al repositorio ni los compartas** en correos,
+> zips o capturas: contienen la clave de firma y sus contraseñas. Si se filtran,
+> genera una keystore nueva y revoca la anterior en Play Console. Si publicas
 > el APK, guarda `app/build/outputs/mapping/release/mapping.txt` para desofuscar
 > futuros reportes de fallos, y **conserva la keystore**: es la única forma de
 > actualizar la app ya publicada en Play Store.
+
+La app no requiere cuenta ni conexión: solo pide permiso de **micrófono** para el
+afinador y guarda todo localmente. La **política de privacidad** está en
+[`docs/privacy.html`](docs/privacy.html).
 
 ---
 
@@ -506,27 +587,36 @@ con **R8** activo. El `debug` no se minifica y pesa más; es normal.
 ```
 app/src/main/java/apk/mavier/dguitar/
 ├── core/audio/          Síntesis (Karplus–Strong), sampler SF2, percusión y análisis de tono (YIN)
+├── di/                  Contenedor de dependencias de la app
 ├── domain/
+│   ├── di/              Proveedores de casos de uso
 │   ├── model/           Música, escalas, acordes, CAGED, armonización,
 │   │                    voicings, timeline, patrones de batería, afinador
 │   ├── repository/      Contratos de datos
 │   └── usecase/         Casos de uso (círculo armónico, improvisación)
 ├── data/
+│   ├── format/          Codec JSON del formato `.MDennys`
 │   ├── preferences/     Claves y codecs de preferencias
 │   └── repository/      Implementación con SharedPreferences
+├── gp/                  Modelo, parser y transporte de Guitar Pro
 └── presentation/
+    ├── circle/          Módulo Círculo de quintas
     ├── common/          Scheduler, reproductor de notas, menús y etiquetas
+    ├── gp/              Lector de tabs (mástil vertical, tablatura y transporte)
+    ├── guide/           Guías de primera vez por módulo
+    ├── improvisation/   Progresiones, ViewModel, playback y arpegio
     ├── learning/        Panel de módulos de aprendizaje
     ├── main/            Mástil, escalas, acordes y diálogo del círculo armónico
-    ├── improvisation/   Progresiones, ViewModel, playback y arpegio
-    ├── songbook/        Cancionero, partes, acordes y reproducción
-    ├── tuner/           Afinador
+    ├── modulation/      Modulación (rueda, ruta, puente y práctica)
     ├── onboarding/      Splash y selección de instrumento
+    ├── songbook/        Cancionero, partes, acordes y reproducción
+    ├── theme/           Colores por nota y tema
+    ├── tuner/           Afinador
     └── ui/              Vistas del mástil, geometría y modelo de render
 ```
 
 Los tests JVM viven en `app/src/test/java/apk/mavier/dguitar/` y cubren dominio,
-audio, geometría, playback y codecs. El flujo de CI está en
+audio, geometría, playback, lector de tabs y codecs. El flujo de CI está en
 `.github/workflows/android.yml`.
 
 ---
@@ -555,7 +645,7 @@ audio, geometría, playback y codecs. El flujo de CI está en
 - A **Dennys Ruiz** († 2026), guitarrista de Mariara, por su legado musical y
   por inspirar este proyecto.
 - A su esposa, **Yetsi Laya** (@yetsi.laya.35), por su apoyo y cariño.
-- A sus hijos, **Liam David Ruiz López** y **Gael David Ruiz Laya**.
+- A sus hijos, **Liam** y **Gael**.
 - A **B.B. King**, cuya frase inspira el proyecto:
 
   > «Cuando llegue mi momento, espero haber dejado un poco de alegría en el
