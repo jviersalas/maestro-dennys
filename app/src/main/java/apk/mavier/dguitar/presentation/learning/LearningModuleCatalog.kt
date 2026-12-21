@@ -12,6 +12,7 @@ enum class LearningDestination {
     SONGBOOK,
     CIRCLE_OF_FIFTHS,
     MODULATION,
+    GUITAR_PRO,
     TUNER
 }
 
@@ -67,6 +68,12 @@ object LearningModuleCatalog {
             descriptionRes = R.string.module_modulation_desc,
             imageRes = R.drawable.portadamodulacion,
             destination = LearningDestination.MODULATION
+        ),
+        LearningModule(
+            titleRes = R.string.module_guitar_pro,
+            descriptionRes = R.string.module_guitar_pro_desc,
+            imageRes = R.drawable.portadaguitarpro,
+            destination = LearningDestination.GUITAR_PRO
         ),
         LearningModule(
             titleRes = R.string.module_songbook,

@@ -81,8 +81,8 @@
   calidad (diatónica, mayor o menor) manteniendo pulsado.
 - **Rendimiento**: el mástil cachea geometría, voicings y modelo de dibujo para
   no recalcular por frame; la improvisación reutiliza su línea de tiempo.
-- **Release optimizado**: R8 activo; el APK de release pesa ~12.4 MB frente a
-  ~19.4 MB del debug (incluye los tres SF2).
+- **Release optimizado**: R8 activo. Con el módulo Guitar Pro (alphaTab) el
+  release pesa ~43 MB y el debug ~51 MB (incluye los tres SF2).
 - **Calidad**: tests unitarios del dominio y GitHub Actions para tests, lint y
   build.
 - **Textos centralizados** en `strings.xml`, listos para futuras traducciones.
@@ -106,7 +106,7 @@
 | **Sonido** | 3 SF2 incluidos (guitarra, bajo y batería) + importación |
 | **Tests** | Dominio, audio, geometría del mástil y playback |
 | **CI** | GitHub Actions (tests + lint + build) |
-| **Release** | R8 activo (~12.4 MB) |
+| **Release** | R8 activo (~43 MB) |
 | **Idioma** | Español |
 
 ## Contenido
@@ -463,20 +463,41 @@ Compilar por consola:
 
 El APK se genera como `maestro-dennys-debug.apk`.
 
-Para una build de distribución:
+Para una build de distribución (release firmado) primero necesitas la **firma
+local**, que no se versiona. Si ya tienes la keystore de este proyecto, copia el
+archivo `.jks` y el `keystore.properties` a la raíz. Si no, créala una vez:
 
 ```bash
-./gradlew assembleRelease
+keytool -genkeypair -v -keystore dguitar-release.jks -alias dguitar \
+  -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-El APK release se genera como `maestro-dennys.apk`, con **R8** y reducción de
-recursos activos (~12.4 MB). El `debug` no se minifica y pesa más (~19.4 MB); es
-normal.
+y crea `keystore.properties` en la raíz con:
 
-> El archivo `keystore.properties` y los `.jks` **no** se versionan. La firma de
-> release se configura localmente. Si publicas el APK, guarda
-> `app/build/outputs/mapping/release/mapping.txt` para desofuscar futuros
-> reportes de fallos.
+```properties
+storeFile=dguitar-release.jks
+storePassword=TU_PASSWORD
+keyAlias=dguitar
+keyPassword=TU_PASSWORD
+```
+
+Luego compila:
+
+```bash
+# Linux / macOS
+./gradlew assembleRelease
+
+# Windows (PowerShell)
+.\gradlew.bat :app:assembleRelease
+```
+
+El APK firmado se genera como `app/build/outputs/apk/release/maestro-dennys.apk`,
+con **R8** activo. El `debug` no se minifica y pesa más; es normal.
+
+> El archivo `keystore.properties` y los `.jks` **no** se versionan. Si publicas
+> el APK, guarda `app/build/outputs/mapping/release/mapping.txt` para desofuscar
+> futuros reportes de fallos, y **conserva la keystore**: es la única forma de
+> actualizar la app ya publicada en Play Store.
 
 ---
 
