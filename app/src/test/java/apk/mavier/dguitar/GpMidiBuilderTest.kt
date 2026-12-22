@@ -59,6 +59,26 @@ class GpMidiBuilderTest {
     }
 
     @Test
+    fun buildRewritesInstrumentAutomationToSelectedProgram() {
+        // stairway_to_heaven.gp carries instrument automations (programs 24, 26,
+        // 29, 35, …) that would otherwise override our SF2 presets (0..8) and
+        // silence every note. The builder must force every ProgramChange to the
+        // selected instrument program.
+        val parsed = GpScoreParser.parseWithScore(resource("stairway_to_heaven.gp"))
+        val instruments = parsed.song.tracks.mapIndexed { index, _ ->
+            GpInstrument("f:$index", "P", "font", bank = index + 1, program = 0)
+        }
+        val midi = GpMidiBuilder.build(parsed, instruments)
+
+        val programs = ArrayList<Double>()
+        for (event in midi.events) {
+            if (event is ProgramChangeEvent) programs.add(event.program)
+        }
+        assertTrue("MIDI should contain program changes", programs.isNotEmpty())
+        assertTrue("All programs must be the selected program 0, got $programs", programs.all { it == 0.0 })
+    }
+
+    @Test
     fun auditionMidiCarriesBankAndProgram() {
         val midi = GpMidiBuilder.auditionMidi(
             channel = 0.0,

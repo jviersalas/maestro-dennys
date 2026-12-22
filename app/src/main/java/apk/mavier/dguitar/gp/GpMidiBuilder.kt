@@ -41,6 +41,7 @@ internal object GpMidiBuilder {
         val byIndex = HashMap<Double, AlphaTrack>()
         for (track in score.tracks) byIndex[track.index] = track
 
+        val instrumentByTrack = HashMap<Double, GpInstrument>()
         for (projectedIndex in projected.indices) {
             val alphaIndex = projected[projectedIndex]
             val track = byIndex[alphaIndex] ?: continue
@@ -50,6 +51,7 @@ internal object GpMidiBuilder {
             track.playbackInfo.secondaryChannel = channel
             track.playbackInfo.program = instrument.program.toDouble()
             track.playbackInfo.bank = instrument.bank.toDouble()
+            instrumentByTrack[alphaIndex] = instrument
         }
 
         val projectedSet = projected.toHashSet()
@@ -62,7 +64,7 @@ internal object GpMidiBuilder {
 
         val midi = MidiFile()
         val delegate = AlphaSynthMidiFileHandler(midi, false)
-        val handler = GpProjectionHandler(delegate, projectedSet)
+        val handler = GpProjectionHandler(delegate, projectedSet, instrumentByTrack)
         val generator = MidiFileGenerator(score, Settings(), handler)
         generator.generate()
         return midi
@@ -103,7 +105,8 @@ internal object GpMidiBuilder {
  */
 internal class GpProjectionHandler(
     private val delegate: IMidiFileHandler,
-    private val projected: Set<Double>
+    private val projected: Set<Double>,
+    private val instrumentByTrack: Map<Double, GpInstrument>
 ) : IMidiFileHandler {
 
     override fun addTimeSignature(tick: Double, timeSignatureNumerator: Double, timeSignatureDenominator: Double) {
@@ -140,11 +143,21 @@ internal class GpProjectionHandler(
         controller: ControllerType,
         value: Double
     ) {
-        if (track in projected) delegate.addControlChange(track, tick, channel, controller, value)
+        if (track !in projected) return
+        val rewritten = when (controller) {
+            ControllerType.BankSelectCoarse ->
+                (((instrumentByTrack[track]?.bank ?: 0) ushr 7) and 0x7F).toDouble()
+            ControllerType.BankSelectFine ->
+                ((instrumentByTrack[track]?.bank ?: 0) and 0x7F).toDouble()
+            else -> value
+        }
+        delegate.addControlChange(track, tick, channel, controller, rewritten)
     }
 
     override fun addProgramChange(track: Double, tick: Double, channel: Double, program: Double) {
-        if (track in projected) delegate.addProgramChange(track, tick, channel, program)
+        if (track !in projected) return
+        val rewritten = instrumentByTrack[track]?.program?.toDouble() ?: program
+        delegate.addProgramChange(track, tick, channel, rewritten)
     }
 
     override fun addBend(track: Double, tick: Double, channel: Double, value: Double) {
