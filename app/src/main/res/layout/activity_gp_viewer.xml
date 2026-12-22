@@ -10,14 +10,13 @@
         android:id="@+id/gpTopBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/header_background"
         android:gravity="center_vertical"
-        android:minHeight="48dp"
+        android:minHeight="44dp"
         android:orientation="horizontal"
         android:paddingStart="8dp"
         android:paddingTop="4dp"
         android:paddingEnd="6dp"
-        android:paddingBottom="4dp">
+        android:paddingBottom="2dp">
 
         <TextView
             android:id="@+id/backButton"
@@ -32,69 +31,16 @@
             android:textColor="@color/text_primary"
             android:textSize="24sp" />
 
-        <LinearLayout
+        <Space
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/gpTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/gp_title"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
-
-            <TextView
-                android:id="@+id/gpSubtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/gp_subtitle_empty"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/gpTrackButton"
-            style="@style/ChipButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginStart="4dp"
-            android:ellipsize="end"
-            android:maxWidth="92dp"
-            android:paddingStart="8dp"
-            android:paddingTop="0dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="0dp"
-            android:text="@string/gp_track_default"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/gpImportButton"
-            style="@style/ChipButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginStart="4dp"
-            android:paddingStart="8dp"
-            android:paddingTop="0dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="0dp"
-            android:text="@string/gp_open_short"
-            android:textSize="12sp" />
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
         <TextView
             android:id="@+id/gpMoreButton"
             style="@style/ChipButton"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:layout_marginStart="4dp"
             android:contentDescription="@string/gp_more_options"
             android:paddingStart="0dp"
             android:paddingTop="0dp"
@@ -103,11 +49,6 @@
             android:text="@string/gp_more_symbol"
             android:textSize="20sp" />
     </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/chip_border" />
 
     <apk.mavier.dguitar.presentation.gp.GpFretboardView
         android:id="@+id/gpFretboard"
@@ -123,40 +64,147 @@
         android:background="@color/bar_background"
         android:orientation="vertical">
 
-        <View
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/chip_border" />
-
-        <SeekBar
-            android:id="@+id/gpProgressBar"
-            android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:contentDescription="@string/gp_progress_description"
-            android:max="1000"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingStart="12dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="4dp"
-            android:progressBackgroundTint="@color/chip_border"
-            android:progressTint="@color/accent"
-            android:thumbTint="@color/accent" />
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="2dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/gpTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/gp_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/gpSubtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/gp_subtitle_empty"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/gpTrackButton"
+                style="@style/ChipButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:ellipsize="end"
+                android:maxWidth="72dp"
+                android:paddingStart="8dp"
+                android:paddingTop="0dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="0dp"
+                android:text="@string/gp_track_default"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/gpInstrumentButton"
+                style="@style/ChipButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:ellipsize="end"
+                android:maxWidth="100dp"
+                android:paddingStart="8dp"
+                android:paddingTop="0dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="0dp"
+                android:text="@string/gp_instrument_default"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/gpVolumeDownButton"
+                style="@style/ChipButton"
+                android:layout_width="32dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="@string/gp_volume_down"
+                android:paddingStart="0dp"
+                android:paddingTop="0dp"
+                android:paddingEnd="0dp"
+                android:paddingBottom="0dp"
+                android:text="@string/gp_volume_minus_symbol"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/gpVolumeUpButton"
+                style="@style/ChipButton"
+                android:layout_width="32dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="@string/gp_volume_up"
+                android:paddingStart="0dp"
+                android:paddingTop="0dp"
+                android:paddingEnd="0dp"
+                android:paddingBottom="0dp"
+                android:text="@string/gp_volume_plus_symbol"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/gpMuteButton"
+                style="@style/ChipButton"
+                android:layout_width="32dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="@string/gp_mute"
+                android:paddingStart="0dp"
+                android:paddingTop="0dp"
+                android:paddingEnd="0dp"
+                android:paddingBottom="0dp"
+                android:text="@string/gp_sound_symbol"
+                android:textSize="14sp" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="0dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="12dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="12dp"
             android:paddingBottom="4dp">
+
+            <TextView
+                android:id="@+id/gpBarText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="@string/gp_bar_placeholder"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
 
             <TextView
                 android:id="@+id/gpPrevBarButton"
                 style="@style/ChipButton"
                 android:layout_width="38dp"
-                android:layout_height="36dp"
+                android:layout_height="40dp"
                 android:contentDescription="@string/gp_prev_bar"
                 android:paddingStart="0dp"
                 android:paddingTop="0dp"
@@ -167,12 +215,12 @@
 
             <ImageButton
                 android:id="@+id/gpPlayButton"
-                android:layout_width="44dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="6dp"
+                android:layout_width="48dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
                 android:background="@drawable/bg_play_button"
                 android:contentDescription="@string/gp_play"
-                android:padding="9dp"
+                android:padding="10dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_play_stop"
                 app:tint="@color/white" />
@@ -181,25 +229,14 @@
                 android:id="@+id/gpNextBarButton"
                 style="@style/ChipButton"
                 android:layout_width="38dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="6dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="8dp"
                 android:contentDescription="@string/gp_next_bar"
                 android:paddingStart="0dp"
                 android:paddingTop="0dp"
                 android:paddingEnd="0dp"
                 android:paddingBottom="0dp"
                 android:text="@string/gp_next_bar_symbol"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/gpBarText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/gp_bar_placeholder"
-                android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
             <Space
@@ -217,6 +254,20 @@
                 android:textColor="@color/text_primary"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/gpProgressBar"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:contentDescription="@string/gp_progress_description"
+            android:max="1000"
+            android:paddingStart="12dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="5dp"
+            android:progressBackgroundTint="@color/chip_border"
+            android:progressTint="@color/accent"
+            android:thumb="@drawable/bg_gp_seek_thumb" />
 
         <apk.mavier.dguitar.presentation.gp.GpTabStripView
             android:id="@+id/gpTabStrip"

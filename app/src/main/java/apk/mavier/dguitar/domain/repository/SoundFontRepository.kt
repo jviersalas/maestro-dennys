@@ -13,4 +13,10 @@ interface SoundFontRepository {
     )
     fun importedNames(): List<String>
     fun deleteImported(fileName: String): Boolean
+
+    /**
+     * Raw bytes of a font, used by the playback module to patch and load the
+     * original SoundFont. Default returns null so existing fakes keep working.
+     */
+    fun readBytes(profile: SoundProfile): ByteArray? = null
 }

@@ -85,6 +85,10 @@ class AndroidSoundFontRepository(context: Context) : SoundFontRepository {
     override fun importedNames(): List<String> =
         importedFiles().map { it.name }
 
+    override fun readBytes(profile: SoundProfile): ByteArray? =
+        if (profile.kind == SoundKind.SYNTHETIC) null
+        else runCatching { open(profile)?.use { it.readBytes() } }.getOrNull()
+
     override fun deleteImported(fileName: String): Boolean {
         val file = importedFile(fileName)
         val deleted = file.isFile && file.delete()

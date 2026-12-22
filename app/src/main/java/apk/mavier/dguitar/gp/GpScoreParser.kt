@@ -24,6 +24,17 @@ import kotlin.math.max
 class GpParseException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
+ * The parsed score together with the alphaTab `Score` and the alphaTab track
+ * indexes (in the same order as [GpSong.tracks]) needed by the playback module
+ * to generate MIDI. `internal`: alphaTab types never escape the module.
+ */
+internal data class GpParseResult(
+    val song: GpSong,
+    val score: AlphaScore,
+    val projectedTrackIndexes: List<Double>
+)
+
+/**
  * Reads Guitar Pro files through alphaTab's importers and projects them onto
  * DGuitar's own model. alphaTab is only used as a parser: no alphaTab type
  * escapes this file.
@@ -34,7 +45,10 @@ object GpScoreParser {
     private const val TICKS_PER_QUARTER = 960.0
 
     @OptIn(ExperimentalUnsignedTypes::class)
-    fun parse(bytes: ByteArray): GpSong {
+    fun parse(bytes: ByteArray): GpSong = parseWithScore(bytes).song
+
+    @OptIn(ExperimentalUnsignedTypes::class)
+    internal fun parseWithScore(bytes: ByteArray): GpParseResult {
         if (bytes.isEmpty()) throw GpParseException("El archivo está vacío")
         val score = try {
             ScoreLoader.loadScoreFromBytes(Uint8Array(bytes.asUByteArray()), Settings())
@@ -54,7 +68,7 @@ object GpScoreParser {
         }
     }
 
-    private fun project(score: AlphaScore): GpSong {
+    private fun project(score: AlphaScore): GpParseResult {
         val masterBars = score.masterBars
         if (masterBars.length == 0.0) throw GpParseException("La partitura no tiene compases")
 
@@ -98,7 +112,7 @@ object GpScoreParser {
             tracks.flatMap { it.notes }.maxOfOrNull { it.endMs } ?: 0L
         )
 
-        return GpSong(
+        val song = GpSong(
             title = score.title.trim().ifBlank { "Sin título" },
             artist = score.artist.trim(),
             album = score.album.trim(),
@@ -106,6 +120,11 @@ object GpScoreParser {
             bars = bars,
             tracks = tracks,
             durationMs = durationMs
+        )
+        return GpParseResult(
+            song = song,
+            score = score,
+            projectedTrackIndexes = selectedStaves.map { it.first.index }
         )
     }
 
